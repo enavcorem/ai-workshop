@@ -1,0 +1,2588 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<!-- publish-arcade -->
+<title>תולעים רעבים – משחק של שלומקה לזר | סטודיו המשחקים</title>
+<meta name="description" content="תולעים רעבים: תולעים זוהרות - מהדורת האוכל. משחק דפדפן שנבנה ע״י שלומקה לזר בסטודיו המשחקים. משחקים בחינם, בלי התקנה.">
+<link rel="canonical" href="https://enavcorem.github.io/ai-workshop/arcade/tolaim-reevim/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="תולעים רעבים – משחק של שלומקה לזר | סטודיו המשחקים">
+<meta property="og:description" content="תולעים רעבים: תולעים זוהרות - מהדורת האוכל. משחק דפדפן שנבנה ע״י שלומקה לזר בסטודיו המשחקים. משחקים בחינם, בלי התקנה.">
+<meta property="og:url" content="https://enavcorem.github.io/ai-workshop/arcade/tolaim-reevim/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"תולעים רעבים","url":"https://enavcorem.github.io/ai-workshop/arcade/tolaim-reevim/","description":"תולעים רעבים: תולעים זוהרות - מהדורת האוכל. משחק דפדפן שנבנה ע״י שלומקה לזר בסטודיו המשחקים. משחקים בחינם, בלי התקנה.","inLanguage":"he","gamePlatform":"Web browser","author":{"@type":"Person","name":"שלומקה לזר"}}</script>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #060a14;
+            color: #f8fafc;
+            font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* שכבות מופרדות בקפידה למניעת חסימת לחיצות */
+        #gameCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            display: block;
+            touch-action: none;
+            cursor: crosshair;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* ===== HUD בזמן משחק ===== */
+        #hud {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 12px;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .hud-interactive {
+            pointer-events: auto;
+            cursor: pointer;
+        }
+
+        .hud-top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+            width: 100%;
+        }
+
+        .hud-center-col {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .hud-bottom-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            width: 100%;
+        }
+
+        .glass-panel {
+            background: rgba(12, 19, 36, 0.84);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.48);
+        }
+
+        /* כרטיס סטטיסטיקות עליון-ימני */
+        .stats-panel {
+            padding: 10px 14px;
+            min-width: 148px;
+            text-align: center;
+        }
+
+        .stats-title {
+            font-size: 11px;
+            color: #94a3b8;
+            margin-bottom: 2px;
+        }
+
+        .stats-score {
+            font-size: 28px;
+            font-weight: 900;
+            line-height: 1.05;
+            color: #38bdf8;
+        }
+
+        .stats-meta {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 6px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .meta-rank { color: #e2e8f0; }
+        .meta-kills { color: #34d399; }
+
+        /* תגי באף במרכז למעלה */
+        #buffPillsContainer {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .buff-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 900;
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+        }
+
+        .buff-x2 {
+            background: linear-gradient(135deg, rgba(250, 204, 21, 0.28), rgba(245, 158, 11, 0.4));
+            border: 2px solid #facc15;
+            color: #fef08a;
+            animation: pulseGold 1.1s ease-in-out infinite;
+        }
+
+        .buff-x3 {
+            background: linear-gradient(135deg, rgba(249, 115, 22, 0.36), rgba(239, 68, 68, 0.42));
+            border: 2px solid #fb923c;
+            color: #ffedd5;
+            animation: pulseFire 0.8s ease-in-out infinite;
+        }
+
+        .queue-badges {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .q-chip {
+            padding: 2px 7px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 900;
+            line-height: 1.25;
+        }
+
+        .q-chip.q2 {
+            background: #facc15;
+            color: #422006;
+        }
+
+        .q-chip.q3 {
+            background: linear-gradient(135deg, #fb923c, #ef4444);
+            color: #ffffff;
+        }
+
+        /* תג בוסט צ'יפס */
+        .buff-speed {
+            flex-direction: column;
+            gap: 4px;
+            min-width: 170px;
+            padding: 7px 14px;
+            border-radius: 16px;
+            background: linear-gradient(135deg, rgba(6, 182, 212, 0.3), rgba(250, 204, 21, 0.24));
+            border: 2px solid #22d3ee;
+            color: #ecfeff;
+            box-shadow: 0 0 22px rgba(34, 211, 238, 0.5);
+        }
+
+        .speed-pill-text {
+            font-size: 13px;
+            font-weight: 900;
+            letter-spacing: 0.2px;
+        }
+
+        .speed-bar-track {
+            width: 100%;
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.72);
+            overflow: hidden;
+        }
+
+        .speed-bar-fill {
+            height: 100%;
+            width: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #22d3ee, #fde047, #fb923c);
+            transition: width 0.08s linear;
+        }
+
+        @keyframes pulseGold {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 14px rgba(250, 204, 21, 0.45); }
+            50% { transform: scale(1.05); box-shadow: 0 0 26px rgba(250, 204, 21, 0.85); }
+        }
+
+        @keyframes pulseFire {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 18px rgba(249, 115, 22, 0.6); }
+            50% { transform: scale(1.07); box-shadow: 0 0 32px rgba(239, 68, 68, 0.92); }
+        }
+
+        /* לוח מובילים עליון-שמאלי */
+        .leaderboard-panel {
+            padding: 10px 12px;
+            width: 215px;
+            max-width: 46vw;
+        }
+
+        .lb-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            padding-bottom: 6px;
+            margin-bottom: 6px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .lb-title {
+            font-size: 13px;
+            font-weight: 800;
+            color: #fbbf24;
+        }
+
+        .icon-btn {
+            background: rgba(30, 41, 59, 0.92);
+            color: #f8fafc;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 8px;
+            padding: 4px 8px;
+            font-size: 13px;
+            font-weight: 700;
+            transition: background 0.15s ease, transform 0.1s ease;
+        }
+
+        .icon-btn:hover { background: rgba(51, 65, 85, 0.98); }
+        .icon-btn:active { transform: scale(0.94); }
+
+        #leaderboardList {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            font-size: 12px;
+        }
+
+        .lb-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            color: #cbd5e1;
+            padding: 1px 4px;
+            border-radius: 6px;
+        }
+
+        .lb-row.me {
+            color: #22d3ee;
+            font-weight: 900;
+            background: rgba(34, 211, 238, 0.12);
+        }
+
+        .lb-name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* כפתור בוסט תחתון-ימני */
+        #boostBtn {
+            width: 84px;
+            height: 84px;
+            border-radius: 50%;
+            border: 2px solid rgba(34, 211, 238, 0.85);
+            background: radial-gradient(circle, rgba(34, 211, 238, 0.34), rgba(12, 19, 36, 0.9));
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 900;
+            box-shadow: 0 0 24px rgba(34, 211, 238, 0.42);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: none;
+            transition: transform 0.1s ease, background 0.12s ease;
+        }
+
+        #boostBtn:active,
+        #boostBtn.active {
+            transform: scale(0.92);
+            background: radial-gradient(circle, rgba(34, 211, 238, 0.82), rgba(14, 116, 144, 0.95));
+        }
+
+        /* מיני-מאפ תחתון-שמאלי */
+        #minimapCanvas {
+            width: 112px;
+            height: 112px;
+            border-radius: 50%;
+            background: rgba(12, 19, 36, 0.82);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+        }
+
+        /* ===== מסכי תפריט וסיום ===== */
+        #menuOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            background: rgba(4, 7, 15, 0.62);
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            overflow-y: auto;
+        }
+
+        #gameOverOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 25;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            background: rgba(4, 7, 15, 0.72);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            overflow-y: auto;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 520px;
+            padding: 20px;
+            border-radius: 26px;
+            background: rgba(12, 19, 36, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.76);
+            text-align: center;
+        }
+
+        .subtitle-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 800;
+            color: #fbbf24;
+            background: rgba(245, 158, 11, 0.16);
+            border: 1px solid rgba(251, 191, 36, 0.42);
+            margin-bottom: 6px;
+        }
+
+        .game-title {
+            margin: 0 0 4px 0;
+            font-size: 32px;
+            font-weight: 900;
+            line-height: 1.12;
+            background: linear-gradient(90deg, #fbbf24, #fb923c, #22d3ee);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .game-subtitle {
+            margin: 0 0 12px 0;
+            font-size: 13px;
+            color: #cbd5e1;
+        }
+
+        /* מקרא 6 המאכלים ברשת 3×2 */
+        .food-legend {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .food-item-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            padding: 8px 6px;
+            border-radius: 14px;
+            background: rgba(2, 6, 23, 0.76);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .food-item-card.highlight-pizza {
+            border-color: rgba(250, 204, 21, 0.55);
+            background: rgba(113, 63, 18, 0.24);
+        }
+
+        .food-item-card.highlight-schnitzel {
+            border-color: rgba(249, 115, 22, 0.65);
+            background: rgba(124, 45, 18, 0.28);
+        }
+
+        .food-item-card.highlight-fries {
+            border-color: rgba(34, 211, 238, 0.55);
+            background: rgba(8, 51, 68, 0.28);
+        }
+
+        .food-item-card svg {
+            width: 36px;
+            height: 36px;
+            display: block;
+        }
+
+        .food-name {
+            font-size: 12px;
+            font-weight: 800;
+            color: #f1f5f9;
+        }
+
+        .food-badge {
+            font-size: 11px;
+            font-weight: 900;
+            padding: 1px 7px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .badge-sushi { color: #f9a8d4; }
+        .badge-hotdog { color: #fdba74; }
+        .badge-burger { color: #fde047; }
+        .badge-pizza { color: #facc15; background: rgba(250, 204, 21, 0.15); }
+        .badge-schnitzel { color: #fb923c; background: rgba(249, 115, 22, 0.18); }
+        .badge-fries { color: #67e8f9; background: rgba(34, 211, 238, 0.16); }
+
+        .field-group {
+            margin-bottom: 12px;
+            text-align: right;
+        }
+
+        .field-label {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            color: #cbd5e1;
+            margin-bottom: 6px;
+        }
+
+        #playerNameInput {
+            width: 100%;
+            padding: 10px 14px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            background: rgba(2, 6, 23, 0.88);
+            color: #ffffff;
+            font-size: 16px;
+            font-weight: 600;
+            text-align: center;
+            outline: none;
+            font-family: inherit;
+        }
+
+        #playerNameInput:focus {
+            border-color: #fbbf24;
+            box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.28);
+        }
+
+        .diff-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .diff-btn {
+            padding: 9px 6px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: rgba(30, 41, 59, 0.82);
+            color: #e2e8f0;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: inherit;
+            transition: background 0.15s ease, transform 0.12s ease;
+        }
+
+        .diff-btn:hover { background: rgba(51, 65, 85, 0.96); }
+
+        .diff-btn.selected {
+            background: linear-gradient(135deg, #22d3ee, #38bdf8);
+            color: #082f49;
+            font-weight: 900;
+            border-color: transparent;
+            box-shadow: 0 0 18px rgba(34, 211, 238, 0.5);
+        }
+
+        #diffDesc {
+            margin-top: 6px;
+            font-size: 11px;
+            color: #67e8f9;
+            text-align: center;
+            min-height: 15px;
+        }
+
+        #skinSelector {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 9px;
+        }
+
+        .skin-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.26);
+            cursor: pointer;
+            padding: 0;
+            transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+        }
+
+        .skin-btn:hover { transform: scale(1.1); }
+
+        .skin-btn.selected {
+            transform: scale(1.18);
+            border-color: #ffffff;
+            box-shadow: 0 0 16px rgba(255, 255, 255, 0.9);
+        }
+
+        .primary-btn {
+            width: 100%;
+            padding: 13px 18px;
+            border: none;
+            border-radius: 16px;
+            background: linear-gradient(135deg, #fbbf24 0%, #f97316 100%);
+            color: #1c1003;
+            font-size: 20px;
+            font-weight: 900;
+            cursor: pointer;
+            font-family: inherit;
+            box-shadow: 0 0 24px rgba(251, 191, 36, 0.45);
+            transition: transform 0.12s ease, box-shadow 0.15s ease;
+        }
+
+        .primary-btn:hover {
+            transform: scale(1.02);
+            box-shadow: 0 0 32px rgba(251, 191, 36, 0.72);
+        }
+
+        .primary-btn:active { transform: scale(0.97); }
+
+        .secondary-btn {
+            width: 100%;
+            padding: 10px 16px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(30, 41, 59, 0.88);
+            color: #f8fafc;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: inherit;
+            margin-top: 10px;
+        }
+
+        .secondary-btn:hover { background: rgba(51, 65, 85, 0.96); }
+
+        .controls-hint {
+            margin-top: 10px;
+            font-size: 11px;
+            color: #94a3b8;
+        }
+
+        .go-stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin: 16px 0 18px 0;
+        }
+
+        .go-stat-card {
+            background: rgba(2, 6, 23, 0.76);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 14px;
+            padding: 10px 8px;
+        }
+
+        .go-stat-label {
+            font-size: 11px;
+            color: #94a3b8;
+            margin-bottom: 3px;
+        }
+
+        .go-stat-val {
+            font-size: 22px;
+            font-weight: 900;
+            color: #38bdf8;
+        }
+
+        .val-amber { color: #fbbf24; }
+        .val-purple { color: #c084fc; }
+        .val-green { color: #34d399; }
+        .val-orange { color: #fb923c; }
+        .val-cyan { color: #22d3ee; }
+
+        @media (max-width: 520px) {
+            .game-title { font-size: 26px; }
+            .stats-panel { min-width: 120px; padding: 8px 10px; }
+            .leaderboard-panel { width: 165px; }
+            #boostBtn { width: 74px; height: 74px; font-size: 13px; }
+            #minimapCanvas { width: 92px; height: 92px; }
+            .buff-pill { font-size: 11px; padding: 5px 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- שכבה 1: קנבס המשחק -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- שכבה 2: HUD בזמן משחק -->
+    <div id="hud" class="hidden">
+        <div class="hud-top-row">
+            <!-- עליון ימין (RTL): אורך, דירוג, נלכדו -->
+            <div class="glass-panel stats-panel">
+                <div class="stats-title">אורך / ניקוד</div>
+                <div id="scoreDisplay" class="stats-score">12</div>
+                <div class="stats-meta">
+                    <span id="rankDisplay" class="meta-rank">#1</span>
+                    <span class="meta-kills">נלכדו: <span id="killsDisplay">0</span></span>
+                </div>
+            </div>
+
+            <!-- מרכז למעלה: תגי באף פעילים (מכפיל ×2/×3 + בוסט צ'יפס) -->
+            <div class="hud-center-col">
+                <div id="buffPillsContainer">
+                    <div id="multiplierPill" class="buff-pill buff-x2 hidden">
+                        <span id="multiplierText">×2 פעיל</span>
+                        <span id="multiplierQueueBadges" class="queue-badges"></span>
+                    </div>
+                    <div id="speedBoostPill" class="buff-pill buff-speed hidden">
+                        <span id="speedBoostText" class="speed-pill-text">⚡ מהירות! 5.0s</span>
+                        <div class="speed-bar-track">
+                            <div id="speedBarFill" class="speed-bar-fill"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- עליון שמאל (RTL): לוח מובילים וכפתור השתקה -->
+            <div class="glass-panel leaderboard-panel">
+                <div class="lb-header">
+                    <span class="lb-title">🏆 מובילים</span>
+                    <button id="muteBtn" type="button" class="icon-btn hud-interactive" title="השתק / הפעל סאונד">🔊</button>
+                </div>
+                <ul id="leaderboardList"></ul>
+            </div>
+        </div>
+
+        <div class="hud-bottom-row">
+            <!-- תחתון ימין (RTL): כפתור בוסט -->
+            <button id="boostBtn" type="button" class="hud-interactive" aria-label="בוסט מהירות">
+                בוסט ⚡
+            </button>
+
+            <!-- תחתון שמאל (RTL): מיני-מאפ -->
+            <canvas id="minimapCanvas" width="112" height="112"></canvas>
+        </div>
+    </div>
+
+    <!-- שכבה 3: מסך פתיחה ותפריט -->
+    <div id="menuOverlay">
+        <div class="modal-card">
+            <div class="subtitle-badge">מהדורת האוכל</div>
+            <h1 class="game-title">תולעים זוהרות</h1>
+            <p class="game-subtitle">אכול מאכלים, הפעל מכפילים ובוסט מהירות וצוד תולעים אחרות!</p>
+
+            <!-- מקרא 6 המאכלים ברשת 3x2 -->
+            <div class="food-legend">
+                <!-- סושי -->
+                <div class="food-item-card">
+                    <svg viewBox="0 0 48 48" aria-hidden="true">
+                        <ellipse cx="24" cy="24" rx="18" ry="16" fill="#14532d" stroke="#052e16" stroke-width="2.2"/>
+                        <ellipse cx="24" cy="24" rx="14" ry="12" fill="#f8fafc"/>
+                        <circle cx="24" cy="24" r="6.5" fill="#fb923c"/>
+                        <circle cx="20.5" cy="21.5" r="2.6" fill="#4ade80"/>
+                        <path d="M26 20 Q28.5 23 26.5 26.5" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.6" stroke-linecap="round"/>
+                    </svg>
+                    <span class="food-name">סושי</span>
+                    <span class="food-badge badge-sushi">+1</span>
+                </div>
+
+                <!-- נקניקייה -->
+                <div class="food-item-card">
+                    <svg viewBox="0 0 48 48" aria-hidden="true">
+                        <rect x="6" y="13" width="36" height="22" rx="11" fill="#f59e0b" stroke="#b45309" stroke-width="1.5"/>
+                        <rect x="9" y="16" width="30" height="16" rx="8" fill="#fde68a"/>
+                        <rect x="3" y="18.5" width="42" height="11" rx="5.5" fill="#b91c1c" stroke="#7f1d1d" stroke-width="1.3"/>
+                        <path d="M8 24 Q12.5 19.5 17 24 T26 24 T35 24 T40 24" fill="none" stroke="#facc15" stroke-width="2.8" stroke-linecap="round"/>
+                    </svg>
+                    <span class="food-name">נקניקייה</span>
+                    <span class="food-badge badge-hotdog">+2</span>
+                </div>
+
+                <!-- המבורגר -->
+                <div class="food-item-card">
+                    <svg viewBox="0 0 48 48" aria-hidden="true">
+                        <path d="M7 22 C7 10 41 10 41 22 Z" fill="#d97706" stroke="#92400e" stroke-width="1.2"/>
+                        <circle cx="17" cy="15.5" r="1.4" fill="#fef3c7"/>
+                        <circle cx="24" cy="13.8" r="1.4" fill="#fef3c7"/>
+                        <circle cx="31" cy="16" r="1.4" fill="#fef3c7"/>
+                        <path d="M6 23.5 Q10.5 27.5 15 23.5 T24 23.5 T33 23.5 T42 23.5" fill="none" stroke="#22c55e" stroke-width="3.6" stroke-linecap="round"/>
+                        <path d="M7 26 L41 26 L38 29 L29 33 L21 28.5 L7 28.5 Z" fill="#facc15"/>
+                        <rect x="6" y="28.5" width="36" height="6" rx="3" fill="#78350f"/>
+                        <rect x="8" y="34.5" width="32" height="5" rx="2.5" fill="#d97706"/>
+                    </svg>
+                    <span class="food-name">המבורגר</span>
+                    <span class="food-badge badge-burger">+3</span>
+                </div>
+
+                <!-- פיצה -->
+                <div class="food-item-card highlight-pizza">
+                    <svg viewBox="0 0 48 48" aria-hidden="true">
+                        <path d="M7 13 Q24 3 41 13 L24 43 Z" fill="#d97706" stroke="#b45309" stroke-width="1.6" stroke-linejoin="round"/>
+                        <path d="M10.5 17 Q24 9.5 37.5 17 L24 40 Z" fill="#dc2626"/>
+                        <path d="M12 18 Q24 11 36 18 L24 38.5 Z" fill="#facc15"/>
+                        <circle cx="20" cy="21" r="3" fill="#b91c1c"/>
+                        <circle cx="28.5" cy="23.5" r="3" fill="#b91c1c"/>
+                        <circle cx="23.5" cy="30.5" r="2.8" fill="#b91c1c"/>
+                    </svg>
+                    <span class="food-name">פיצה</span>
+                    <span class="food-badge badge-pizza">×2 הבא</span>
+                </div>
+
+                <!-- שניצל -->
+                <div class="food-item-card highlight-schnitzel">
+                    <svg viewBox="0 0 48 48" aria-hidden="true">
+                        <path d="M6 26 C5 15 15 11 24 13.5 C33 10.5 43 15.5 42 26 C40.5 34.5 30 37.5 21 36 C12 37 7 33 6 26 Z" fill="#d97706" stroke="#92400e" stroke-width="1.8"/>
+                        <path d="M9.5 25 C9 17.5 16.5 14.5 24 16.5 C31.5 14.5 38.5 17.5 38 25 C37.2 31.2 29 33.2 21.5 32.5 C14.5 33 10.2 30 9.5 25 Z" fill="#f59e0b"/>
+                        <circle cx="16.5" cy="22" r="1.4" fill="#fef3c7"/>
+                        <circle cx="24" cy="20.5" r="1.5" fill="#92400e"/>
+                        <circle cx="30.5" cy="24.5" r="1.5" fill="#fef3c7"/>
+                        <circle cx="21" cy="28" r="1.4" fill="#92400e"/>
+                        <circle cx="27.5" cy="27.5" r="1.2" fill="#fde047"/>
+                        <!-- פלח לימון -->
+                        <path d="M31 33.5 A8 8 0 0 0 43 29 L35.5 24.5 Z" fill="#fde047" stroke="#ca8a04" stroke-width="1.2" stroke-linejoin="round"/>
+                    </svg>
+                    <span class="food-name">שניצל</span>
+                    <span class="food-badge badge-schnitzel">×3 הבא</span>
+                </div>
+
+                <!-- צ'יפס -->
+                <div class="food-item-card highlight-fries">
+                    <svg viewBox="0 0 48 48" aria-hidden="true">
+                        <!-- מקלות צ'יפס -->
+                        <rect x="13" y="8" width="4.2" height="19" rx="1.6" fill="#facc15" stroke="#ca8a04" stroke-width="0.9" transform="rotate(-14 15 18)"/>
+                        <rect x="18" y="6" width="4.2" height="20" rx="1.6" fill="#fde047" stroke="#ca8a04" stroke-width="0.9" transform="rotate(-6 20 16)"/>
+                        <rect x="22.5" y="5" width="4.2" height="21" rx="1.6" fill="#facc15" stroke="#ca8a04" stroke-width="0.9"/>
+                        <rect x="27" y="6.5" width="4.2" height="20" rx="1.6" fill="#fde047" stroke="#ca8a04" stroke-width="0.9" transform="rotate(7 29 16)"/>
+                        <rect x="31" y="9" width="4.2" height="19" rx="1.6" fill="#facc15" stroke="#ca8a04" stroke-width="0.9" transform="rotate(15 33 18)"/>
+                        <!-- קופסת צ'יפס אדומה -->
+                        <path d="M10.5 21 Q24 26 37.5 21 L34 42 L14 42 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.6" stroke-linejoin="round"/>
+                        <path d="M11.6 25 Q24 30 36.4 25 L35.8 29 Q24 33.8 12.2 29 Z" fill="#facc15"/>
+                    </svg>
+                    <span class="food-name">צ'יפס</span>
+                    <span class="food-badge badge-fries">בוסט ⚡</span>
+                </div>
+            </div>
+
+            <div class="field-group">
+                <label for="playerNameInput" class="field-label">השם שלך:</label>
+                <input id="playerNameInput" type="text" maxlength="14" placeholder="הכנס את השם שלך..." autocomplete="off">
+            </div>
+
+            <div class="field-group">
+                <span class="field-label">רמת קושי של הבוטים:</span>
+                <div class="diff-grid">
+                    <button type="button" class="diff-btn selected" data-diff="easy">קל (מומלץ)</button>
+                    <button type="button" class="diff-btn" data-diff="medium">בינוני</button>
+                    <button type="button" class="diff-btn" data-diff="hard">קשה</button>
+                </div>
+                <div id="diffDesc">בוטים איטיים ורגועים — מושלם לתרגול ולכידות כיפיות!</div>
+            </div>
+
+            <div class="field-group">
+                <span class="field-label">בחר סקין זוהר לתולעת:</span>
+                <div id="skinSelector"></div>
+            </div>
+
+            <button id="startBtn" type="button" class="primary-btn">התחל לשחק!</button>
+            <div class="controls-hint">עכבר / מגע לניווט · לחיצה / רווח / כפתור ⚡ לבוסט</div>
+        </div>
+    </div>
+
+    <!-- שכבה 4: מסך סיום משחק -->
+    <div id="gameOverOverlay" class="hidden">
+        <div class="modal-card">
+            <div style="font-size: 42px; margin-bottom: 4px;">💥</div>
+            <h2 style="margin: 0 0 6px 0; font-size: 28px; font-weight: 900;">המשחק נגמר!</h2>
+            <p id="deathReason" style="margin: 0; font-size: 14px; color: #cbd5e1;">התנגשת בתולעת אחרת</p>
+
+            <div class="go-stats-grid">
+                <div class="go-stat-card">
+                    <div class="go-stat-label">אורך סופי</div>
+                    <div id="finalLength" class="go-stat-val">12</div>
+                </div>
+                <div class="go-stat-card">
+                    <div class="go-stat-label">שיא אישי</div>
+                    <div id="finalBest" class="go-stat-val val-amber">12</div>
+                </div>
+                <div class="go-stat-card">
+                    <div class="go-stat-label">דירוג</div>
+                    <div id="finalRank" class="go-stat-val val-purple">#1</div>
+                </div>
+                <div class="go-stat-card">
+                    <div class="go-stat-label">נלכדו</div>
+                    <div id="finalKills" class="go-stat-val val-green">0</div>
+                </div>
+                <div class="go-stat-card">
+                    <div class="go-stat-label">קומבו ×2/×3</div>
+                    <div id="finalCombos" class="go-stat-val val-orange">0</div>
+                </div>
+                <div class="go-stat-card">
+                    <div class="go-stat-label">בוסט צ'יפס</div>
+                    <div id="finalFries" class="go-stat-val val-cyan">0</div>
+                </div>
+            </div>
+
+            <button id="restartBtn" type="button" class="primary-btn">שחק שוב</button>
+            <button id="backToMenuBtn" type="button" class="secondary-btn">חזרה לתפריט</button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            'use strict';
+
+            // ===== קבועי עולם והגדרות =====
+            const ARENA_RADIUS = 2200;
+            const TARGET_FOOD_COUNT = 290;
+            const BOT_COUNT = 16;
+            const SEGMENT_SPACING = 6.5;
+            const MAX_MULT_QUEUE = 5;
+            const MAX_SPEED_BOOST = 10.0;
+            const SPAWN_SHIELD_SEC = 2.0;
+
+            const FOOD_BASE_GAIN = {
+                sushi: 1,
+                hotdog: 2,
+                hamburger: 3,
+                pizza: 0,
+                schnitzel: 0,
+                fries: 0
+            };
+
+            const FOOD_COLORS = {
+                sushi: ['#14532d', '#f8fafc', '#fb923c', '#4ade80'],
+                hotdog: ['#f59e0b', '#b91c1c', '#facc15'],
+                hamburger: ['#d97706', '#22c55e', '#facc15', '#78350f'],
+                pizza: ['#facc15', '#dc2626', '#fb923c', '#fef08a'],
+                schnitzel: ['#f59e0b', '#fbbf24', '#d97706', '#fde047'],
+                fries: ['#dc2626', '#facc15', '#fde047', '#22d3ee']
+            };
+
+            // רמות קושי (ברירת מחדל: easy)
+            const DIFFICULTIES = {
+                easy: {
+                    speedFactor: 0.84,
+                    friesBoostCapFactor: 1.28,
+                    turnRate: 2.9,
+                    visionRadius: 88,
+                    dodgeChance: 0.48,
+                    manualBoostChance: 0.015,
+                    startMin: 8,
+                    startRand: 7,
+                    desc: 'בוטים איטיים ורגועים — מושלם לתרגול ולכידות כיפיות!'
+                },
+                medium: {
+                    speedFactor: 0.96,
+                    friesBoostCapFactor: 1.55,
+                    turnRate: 4.1,
+                    visionRadius: 132,
+                    dodgeChance: 0.80,
+                    manualBoostChance: 0.14,
+                    startMin: 11,
+                    startRand: 14,
+                    desc: 'בוטים מאוזנים במהירות, התחמקות ומרדף אחרי אוכל.'
+                },
+                hard: {
+                    speedFactor: 1.03,
+                    friesBoostCapFactor: 1.72,
+                    turnRate: 5.4,
+                    visionRadius: 175,
+                    dodgeChance: 0.95,
+                    manualBoostChance: 0.30,
+                    startMin: 15,
+                    startRand: 22,
+                    desc: 'בוטים חדים, מהירים ותחרותיים שאוהבים שניצל, פיצה וצ׳יפס!'
+                }
+            };
+
+            // 8 סקינים זוהרים
+            const SKINS = [
+                { name: 'ניאון כחול', colors: ['#00f2fe', '#38bdf8', '#0284c7'], swatch: 'linear-gradient(135deg, #00f2fe, #0284c7)' },
+                { name: 'אש ורודה', colors: ['#ff007f', '#f472b6', '#be185d'], swatch: 'linear-gradient(135deg, #ff007f, #be185d)' },
+                { name: 'ירוק זוהר', colors: ['#00ff87', '#4ade80', '#059669'], swatch: 'linear-gradient(135deg, #00ff87, #059669)' },
+                { name: 'שמש זהובה', colors: ['#fde047', '#facc15', '#ca8a04'], swatch: 'linear-gradient(135deg, #fde047, #ca8a04)' },
+                { name: 'סגול גלקטי', colors: ['#c084fc', '#a855f7', '#6d28d9'], swatch: 'linear-gradient(135deg, #c084fc, #6d28d9)' },
+                { name: 'לבה כתומה', colors: ['#ff5722', '#fb923c', '#dc2626'], swatch: 'linear-gradient(135deg, #ff5722, #dc2626)' },
+                { name: 'קשת בענן', colors: ['#ff0844', '#ffd200', '#00ff87', '#00f2fe', '#b721ff'], rainbow: true, swatch: 'conic-gradient(#ff0844, #ffd200, #00ff87, #00f2fe, #b721ff, #ff0844)' },
+                { name: 'פסי זברה', colors: ['#ffffff', '#0f172a', '#e2e8f0', '#020617'], swatch: 'repeating-linear-gradient(45deg, #ffffff 0 6px, #0f172a 6px 12px)' }
+            ];
+
+            const BOT_NAMES = [
+                'מלך השניצל', 'טורבו צ׳יפס', 'שף הניאון', 'אוכל הפיצה', 'צייד הסושי',
+                'קוברה', 'פנטום', 'ברק', 'זריז', 'אלפא', 'נובה', 'טייגר',
+                'סערה', 'דלתא', 'זיגי', 'ונום', 'קינג', 'אסטרו', 'מקס', 'צלף'
+            ];
+
+            // ===== קישורי DOM =====
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas ? canvas.getContext('2d') : null;
+            const minimapCanvas = document.getElementById('minimapCanvas');
+            const minimapCtx = minimapCanvas ? minimapCanvas.getContext('2d') : null;
+
+            const hud = document.getElementById('hud');
+            const menuOverlay = document.getElementById('menuOverlay');
+            const gameOverOverlay = document.getElementById('gameOverOverlay');
+
+            const scoreDisplay = document.getElementById('scoreDisplay');
+            const rankDisplay = document.getElementById('rankDisplay');
+            const killsDisplay = document.getElementById('killsDisplay');
+            const leaderboardList = document.getElementById('leaderboardList');
+
+            const multiplierPill = document.getElementById('multiplierPill');
+            const multiplierText = document.getElementById('multiplierText');
+            const multiplierQueueBadges = document.getElementById('multiplierQueueBadges');
+            const speedBoostPill = document.getElementById('speedBoostPill');
+            const speedBoostText = document.getElementById('speedBoostText');
+            const speedBarFill = document.getElementById('speedBarFill');
+
+            const muteBtn = document.getElementById('muteBtn');
+            const boostBtn = document.getElementById('boostBtn');
+            const playerNameInput = document.getElementById('playerNameInput');
+            const diffButtons = Array.prototype.slice.call(document.querySelectorAll('.diff-btn'));
+            const diffDesc = document.getElementById('diffDesc');
+            const skinSelector = document.getElementById('skinSelector');
+            const startBtn = document.getElementById('startBtn');
+            const restartBtn = document.getElementById('restartBtn');
+            const backToMenuBtn = document.getElementById('backToMenuBtn');
+
+            const deathReasonEl = document.getElementById('deathReason');
+            const finalLengthEl = document.getElementById('finalLength');
+            const finalBestEl = document.getElementById('finalBest');
+            const finalRankEl = document.getElementById('finalRank');
+            const finalKillsEl = document.getElementById('finalKills');
+            const finalCombosEl = document.getElementById('finalCombos');
+            const finalFriesEl = document.getElementById('finalFries');
+
+            if (!canvas || !ctx) {
+                console.error('Canvas 2D context not available.');
+                return;
+            }
+
+            // ===== helper לציור מלבן מעוגל ללא ctx.roundRect =====
+            function drawRoundRect(c, x, y, w, h, r) {
+                const radius = Math.min(r, w * 0.5, h * 0.5);
+                c.beginPath();
+                c.moveTo(x + radius, y);
+                c.lineTo(x + w - radius, y);
+                c.quadraticCurveTo(x + w, y, x + w, y + radius);
+                c.lineTo(x + w, y + h - radius);
+                c.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+                c.lineTo(x + radius, y + h);
+                c.quadraticCurveTo(x, y + h, x, y + h - radius);
+                c.lineTo(x, y + radius);
+                c.quadraticCurveTo(x, y, x + radius, y);
+                c.closePath();
+            }
+
+            // ===== גישה בטוחה ל-localStorage =====
+            function readStorage(key, fallback) {
+                try {
+                    const v = window.localStorage.getItem(key);
+                    return v !== null ? v : fallback;
+                } catch (e) {
+                    return fallback;
+                }
+            }
+
+            function writeStorage(key, value) {
+                try {
+                    window.localStorage.setItem(key, value);
+                } catch (e) {}
+            }
+
+            // ===== מצב המשחק =====
+            let gameState = 'menu'; // 'menu' | 'playing' | 'gameover'
+            let selectedDifficulty = 'easy';
+            let selectedSkinIndex = 0;
+
+            let viewW = window.innerWidth || 800;
+            let viewH = window.innerHeight || 600;
+            let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            let foods = [];
+            let worms = [];
+            let particles = [];
+            let floatingTexts = [];
+            let playerWorm = null;
+
+            let playerKills = 0;
+            let playerCombos = 0;
+            let playerFriesCount = 0;
+            let playerMaxLength = 12;
+            let bestScore = Math.max(12, parseInt(readStorage('glow_worms_v6_best', '12'), 10) || 12);
+            let bestRank = 999;
+
+            let camera = { x: 0, y: 0, zoom: 0.9 };
+            let pointer = { x: viewW * 0.5 + 100, y: viewH * 0.5 };
+            let mouseBoostHeld = false;
+            let keyBoostHeld = false;
+            let btnBoostHeld = false;
+
+            let elapsedSec = 0;
+            let lastTimeMs = performance.now();
+            let hudTimer = 0;
+            let isMuted = false;
+            let audioCtx = null;
+            let lastEatAudio = 0;
+            let botRespawnTimers = [];
+
+            // ===== סאונד פרוצדורלי ב-Web Audio API (מוגן ב-try/catch) =====
+            function ensureAudio() {
+                try {
+                    if (!audioCtx) {
+                        const AC = window.AudioContext || window.webkitAudioContext;
+                        if (AC) audioCtx = new AC();
+                    }
+                    if (audioCtx && audioCtx.state === 'suspended') {
+                        audioCtx.resume().catch(function () {});
+                    }
+                } catch (e) {}
+            }
+
+            function playTone(freq, dur, type, vol, endFreq) {
+                if (isMuted || !audioCtx) return;
+                try {
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = type || 'sine';
+                    osc.frequency.setValueAtTime(freq, now);
+                    if (endFreq) {
+                        osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+                    }
+                    gain.gain.setValueAtTime(vol || 0.05, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + dur);
+                } catch (e) {}
+            }
+
+            function playClick() {
+                ensureAudio();
+                playTone(540, 0.045, 'sine', 0.035, 720);
+            }
+
+            function playEatSound(type, multUsed) {
+                const now = performance.now();
+                if (now - lastEatAudio < 45) return;
+                lastEatAudio = now;
+
+                if (type === 'pizza') {
+                    playTone(523, 0.09, 'sine', 0.055, 659);
+                    setTimeout(function () { playTone(784, 0.14, 'triangle', 0.055, 988); }, 65);
+                    return;
+                }
+                if (type === 'schnitzel') {
+                    playTone(523, 0.08, 'triangle', 0.06, 659);
+                    setTimeout(function () { playTone(659, 0.09, 'triangle', 0.06, 784); }, 60);
+                    setTimeout(function () { playTone(1046, 0.18, 'sine', 0.065, 1318); }, 125);
+                    return;
+                }
+                if (type === 'fries') {
+                    playTone(392, 0.07, 'sawtooth', 0.035, 587);
+                    setTimeout(function () { playTone(587, 0.08, 'triangle', 0.045, 880); }, 55);
+                    setTimeout(function () { playTone(880, 0.16, 'sine', 0.05, 1318); }, 110);
+                    return;
+                }
+                if (multUsed === 3) {
+                    playTone(659, 0.1, 'triangle', 0.06, 880);
+                    setTimeout(function () { playTone(988, 0.16, 'sine', 0.06, 1318); }, 55);
+                    return;
+                }
+                if (multUsed === 2) {
+                    playTone(523, 0.1, 'triangle', 0.055, 659);
+                    setTimeout(function () { playTone(784, 0.14, 'sine', 0.05, 1046); }, 55);
+                    return;
+                }
+                playTone(type === 'hamburger' ? 280 : (type === 'hotdog' ? 320 : 365), 0.06, 'sine', 0.04, 520);
+            }
+
+            function playKillSound() {
+                playTone(440, 0.12, 'triangle', 0.07, 660);
+                setTimeout(function () { playTone(660, 0.18, 'triangle', 0.07, 990); }, 70);
+            }
+
+            function playGameOverSound() {
+                playTone(230, 0.34, 'sawtooth', 0.07, 55);
+            }
+
+            // ===== Resize & DPR =====
+            function resizeCanvas() {
+                viewW = window.innerWidth || 800;
+                viewH = window.innerHeight || 600;
+                dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = Math.floor(viewW * dpr);
+                canvas.height = Math.floor(viewH * dpr);
+                canvas.style.width = viewW + 'px';
+                canvas.style.height = viewH + 'px';
+            }
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            // ===== עזר זוויות ובאפים =====
+            function normalizeAngle(a) {
+                while (a > Math.PI) a -= Math.PI * 2;
+                while (a < -Math.PI) a += Math.PI * 2;
+                return a;
+            }
+
+            function clearBotTimers() {
+                botRespawnTimers.forEach(function (id) { clearTimeout(id); });
+                botRespawnTimers = [];
+            }
+
+            // הוספת מטען לתור המכפילים (עד 5, תמיד ממוין יורד כך ש-3 פועל לפני 2)
+            function pushMultiplier(worm, mult) {
+                if (worm.multiplierQueue.length < MAX_MULT_QUEUE) {
+                    worm.multiplierQueue.push(mult);
+                    worm.multiplierQueue.sort(function (a, b) { return b - a; });
+                    return 'added';
+                }
+                if (mult === 3) {
+                    const idx2 = worm.multiplierQueue.indexOf(2);
+                    if (idx2 !== -1) {
+                        worm.multiplierQueue[idx2] = 3;
+                        worm.multiplierQueue.sort(function (a, b) { return b - a; });
+                        return 'upgraded';
+                    }
+                }
+                return 'full';
+            }
+
+            // משקולות מדויקות ל-6 המאכלים: sushi 30%, hotdog 24%, hamburger 18%, pizza 11%, schnitzel 8%, fries 9%
+            function pickWeightedFoodType() {
+                const r = Math.random();
+                if (r < 0.30) return 'sushi';
+                if (r < 0.54) return 'hotdog';
+                if (r < 0.72) return 'hamburger';
+                if (r < 0.83) return 'pizza';
+                if (r < 0.91) return 'schnitzel';
+                return 'fries';
+            }
+
+            function getFoodRadius(type, isGiant) {
+                const base =
+                    type === 'hamburger' ? 16 :
+                    type === 'schnitzel' ? 16.5 :
+                    type === 'fries' ? 15.5 :
+                    type === 'pizza' ? 15.5 :
+                    type === 'hotdog' ? 14.5 : 12.5;
+                return isGiant ? base * 1.28 : base + Math.random() * 1.6;
+            }
+
+            function spawnFoods(count) {
+                for (let i = 0; i < count; i++) {
+                    const ang = Math.random() * Math.PI * 2;
+                    const dist = Math.sqrt(Math.random()) * (ARENA_RADIUS - 80);
+                    const type = pickWeightedFoodType();
+                    foods.push({
+                        x: Math.cos(ang) * dist,
+                        y: Math.sin(ang) * dist,
+                        type: type,
+                        radius: getFoodRadius(type, false),
+                        isGiant: false,
+                        owner: null,
+                        droppedAt: 0,
+                        phase: Math.random() * Math.PI * 2,
+                        rot: Math.random() * Math.PI * 2,
+                        rotSpeed: (Math.random() - 0.5) * 0.45
+                    });
+                }
+            }
+
+            function spawnParticles(x, y, type, count, customColors) {
+                const palette = customColors || FOOD_COLORS[type] || ['#fbbf24', '#ffffff'];
+                for (let i = 0; i < count; i++) {
+                    const ang = Math.random() * Math.PI * 2;
+                    const spd = 70 + Math.random() * 190;
+                    particles.push({
+                        x: x,
+                        y: y,
+                        vx: Math.cos(ang) * spd,
+                        vy: Math.sin(ang) * spd,
+                        r: 2 + Math.random() * 3.4,
+                        life: 1,
+                        decay: 1.7 + Math.random() * 1.5,
+                        color: palette[Math.floor(Math.random() * palette.length)]
+                    });
+                }
+            }
+
+            function spawnText(x, y, text, color, scale) {
+                floatingTexts.push({
+                    x: x,
+                    y: y,
+                    vy: -68,
+                    text: text,
+                    color: color || '#ffffff',
+                    scale: scale || 1,
+                    life: 1
+                });
+            }
+
+            // ===== ציור וקטורי מפורט של 6 המאכלים (ללא roundRect!) =====
+            function drawSushi(c, r) {
+                c.fillStyle = '#14532d';
+                c.strokeStyle = '#052e16';
+                c.lineWidth = Math.max(1.2, r * 0.12);
+                c.beginPath();
+                c.ellipse(0, 0, r * 0.94, r * 0.85, 0, 0, Math.PI * 2);
+                c.fill();
+                c.stroke();
+
+                c.fillStyle = '#f8fafc';
+                c.beginPath();
+                c.ellipse(0, 0, r * 0.72, r * 0.64, 0, 0, Math.PI * 2);
+                c.fill();
+
+                c.fillStyle = '#fb923c';
+                c.beginPath();
+                c.arc(0, 0, r * 0.38, 0, Math.PI * 2);
+                c.fill();
+
+                c.fillStyle = '#4ade80';
+                c.beginPath();
+                c.arc(-r * 0.19, -r * 0.15, r * 0.16, 0, Math.PI * 2);
+                c.fill();
+
+                c.strokeStyle = 'rgba(255,255,255,0.72)';
+                c.lineWidth = Math.max(0.8, r * 0.07);
+                c.lineCap = 'round';
+                c.beginPath();
+                c.moveTo(r * 0.1, -r * 0.22);
+                c.quadraticCurveTo(r * 0.26, 0, r * 0.1, r * 0.22);
+                c.stroke();
+            }
+
+            function drawHotdog(c, r) {
+                c.fillStyle = '#f59e0b';
+                c.strokeStyle = '#b45309';
+                c.lineWidth = Math.max(1, r * 0.07);
+                drawRoundRect(c, -r * 0.98, -r * 0.56, r * 1.96, r * 1.12, r * 0.54);
+                c.fill();
+                c.stroke();
+
+                c.fillStyle = '#fde68a';
+                drawRoundRect(c, -r * 0.84, -r * 0.4, r * 1.68, r * 0.8, r * 0.38);
+                c.fill();
+
+                c.fillStyle = '#b91c1c';
+                c.strokeStyle = '#7f1d1d';
+                c.lineWidth = Math.max(0.8, r * 0.06);
+                drawRoundRect(c, -r * 1.16, -r * 0.27, r * 2.32, r * 0.54, r * 0.27);
+                c.fill();
+                c.stroke();
+
+                c.strokeStyle = '#facc15';
+                c.lineWidth = Math.max(1.5, r * 0.13);
+                c.lineCap = 'round';
+                c.lineJoin = 'round';
+                c.beginPath();
+                c.moveTo(-r * 0.8, 0.02 * r);
+                c.quadraticCurveTo(-r * 0.52, -r * 0.24, -r * 0.26, 0.02 * r);
+                c.quadraticCurveTo(0, r * 0.26, r * 0.26, 0.02 * r);
+                c.quadraticCurveTo(r * 0.52, -r * 0.24, r * 0.8, 0.02 * r);
+                c.stroke();
+            }
+
+            function drawHamburger(c, r) {
+                // לחמנייה תחתונה
+                c.fillStyle = '#d97706';
+                drawRoundRect(c, -r * 0.82, r * 0.36, r * 1.64, r * 0.34, r * 0.16);
+                c.fill();
+
+                // קציצה
+                c.fillStyle = '#78350f';
+                drawRoundRect(c, -r * 0.9, r * 0.06, r * 1.8, r * 0.34, r * 0.16);
+                c.fill();
+
+                // גבינה נמסה
+                c.fillStyle = '#facc15';
+                c.beginPath();
+                c.moveTo(-r * 0.86, r * 0.06);
+                c.lineTo(r * 0.86, r * 0.06);
+                c.lineTo(r * 0.72, r * 0.24);
+                c.lineTo(r * 0.24, r * 0.42);
+                c.lineTo(-r * 0.16, r * 0.22);
+                c.lineTo(-r * 0.82, r * 0.22);
+                c.closePath();
+                c.fill();
+
+                // חסה גלית
+                c.strokeStyle = '#22c55e';
+                c.lineWidth = Math.max(1.8, r * 0.17);
+                c.lineCap = 'round';
+                c.beginPath();
+                c.moveTo(-r * 0.92, -r * 0.04);
+                c.quadraticCurveTo(-r * 0.62, r * 0.16, -r * 0.32, -r * 0.04);
+                c.quadraticCurveTo(0, -r * 0.2, r * 0.32, -r * 0.04);
+                c.quadraticCurveTo(r * 0.62, r * 0.16, r * 0.92, -r * 0.04);
+                c.stroke();
+
+                // לחמנייה עליונה
+                c.fillStyle = '#d97706';
+                c.beginPath();
+                c.moveTo(-r * 0.88, -r * 0.12);
+                c.bezierCurveTo(-r * 0.88, -r * 0.94, r * 0.88, -r * 0.94, r * 0.88, -r * 0.12);
+                c.closePath();
+                c.fill();
+
+                // שומשום
+                c.fillStyle = '#fef3c7';
+                const seeds = [[-0.36, -0.45], [0, -0.58], [0.35, -0.44], [-0.14, -0.32], [0.18, -0.29]];
+                for (let i = 0; i < seeds.length; i++) {
+                    c.beginPath();
+                    c.arc(seeds[i][0] * r, seeds[i][1] * r, r * 0.065, 0, Math.PI * 2);
+                    c.fill();
+                }
+            }
+
+            function drawPizza(c, r) {
+                c.fillStyle = '#d97706';
+                c.strokeStyle = '#b45309';
+                c.lineWidth = Math.max(1, r * 0.08);
+                c.lineJoin = 'round';
+                c.beginPath();
+                c.moveTo(-r * 0.9, -r * 0.56);
+                c.quadraticCurveTo(0, -r * 1.06, r * 0.9, -r * 0.56);
+                c.lineTo(0, r * 1.0);
+                c.closePath();
+                c.fill();
+                c.stroke();
+
+                c.fillStyle = '#dc2626';
+                c.beginPath();
+                c.moveTo(-r * 0.7, -r * 0.36);
+                c.quadraticCurveTo(0, -r * 0.76, r * 0.7, -r * 0.36);
+                c.lineTo(0, r * 0.82);
+                c.closePath();
+                c.fill();
+
+                c.fillStyle = '#facc15';
+                c.beginPath();
+                c.moveTo(-r * 0.62, -r * 0.32);
+                c.quadraticCurveTo(0, -r * 0.66, r * 0.62, -r * 0.32);
+                c.lineTo(0, r * 0.76);
+                c.closePath();
+                c.fill();
+
+                c.fillStyle = '#b91c1c';
+                c.beginPath();
+                c.arc(-r * 0.22, -r * 0.14, r * 0.16, 0, Math.PI * 2);
+                c.arc(r * 0.22, -r * 0.02, r * 0.16, 0, Math.PI * 2);
+                c.arc(0, r * 0.32, r * 0.15, 0, Math.PI * 2);
+                c.fill();
+            }
+
+            function drawSchnitzel(c, r) {
+                // מעטפת שניצל פריכה לא-סימטרית
+                c.fillStyle = '#d97706';
+                c.strokeStyle = '#92400e';
+                c.lineWidth = Math.max(1.2, r * 0.08);
+                c.beginPath();
+                c.moveTo(-r * 0.95, r * 0.08);
+                c.bezierCurveTo(-r * 1.02, -r * 0.62, -r * 0.35, -r * 0.82, r * 0.15, -r * 0.64);
+                c.bezierCurveTo(r * 0.75, -r * 0.85, r * 1.06, -r * 0.32, r * 0.92, r * 0.22);
+                c.bezierCurveTo(r * 0.78, r * 0.72, r * 0.12, r * 0.86, -r * 0.42, r * 0.72);
+                c.bezierCurveTo(-r * 0.82, r * 0.66, -r * 0.92, r * 0.42, -r * 0.95, r * 0.08);
+                c.closePath();
+                c.fill();
+                c.stroke();
+
+                // פנים זהוב פריך
+                c.fillStyle = '#f59e0b';
+                c.beginPath();
+                c.ellipse(-r * 0.04, -r * 0.02, r * 0.72, r * 0.5, -0.1, 0, Math.PI * 2);
+                c.fill();
+
+                // פירורי לחם כהים ובהירים
+                const specks = [
+                    [-0.42, -0.18, '#fef3c7'], [-0.12, -0.26, '#92400e'], [0.22, -0.2, '#fde047'],
+                    [0.44, 0.04, '#92400e'], [0.16, 0.24, '#fef3c7'], [-0.24, 0.22, '#b45309'],
+                    [-0.04, 0.02, '#fde047'], [-0.52, 0.12, '#92400e']
+                ];
+                for (let i = 0; i < specks.length; i++) {
+                    c.fillStyle = specks[i][2];
+                    c.beginPath();
+                    c.arc(specks[i][0] * r, specks[i][1] * r, r * 0.075, 0, Math.PI * 2);
+                    c.fill();
+                }
+
+                // פלח לימון בצד
+                c.fillStyle = '#fde047';
+                c.strokeStyle = '#ca8a04';
+                c.lineWidth = Math.max(0.9, r * 0.06);
+                c.beginPath();
+                c.moveTo(r * 0.36, r * 0.04);
+                c.arc(r * 0.56, r * 0.36, r * 0.42, Math.PI * 0.05, Math.PI * 0.82, false);
+                c.closePath();
+                c.fill();
+                c.stroke();
+            }
+
+            function drawFries(c, r) {
+                // 6 מקלות צ'יפס זהובים בזוויות שונות
+                const sticks = [
+                    { x: -0.58, y: -0.82, w: 0.24, h: 0.92, ang: -0.26, col: '#facc15' },
+                    { x: -0.36, y: -0.96, w: 0.24, h: 1.0, ang: -0.13, col: '#fde047' },
+                    { x: -0.12, y: -1.04, w: 0.24, h: 1.06, ang: -0.02, col: '#facc15' },
+                    { x: 0.12, y: -0.98, w: 0.24, h: 1.02, ang: 0.1, col: '#fde047' },
+                    { x: 0.34, y: -0.88, w: 0.24, h: 0.96, ang: 0.22, col: '#facc15' },
+                    { x: 0.54, y: -0.76, w: 0.22, h: 0.86, ang: 0.32, col: '#eab308' }
+                ];
+                for (let i = 0; i < sticks.length; i++) {
+                    const s = sticks[i];
+                    c.save();
+                    c.translate(s.x * r, s.y * r + s.h * r * 0.5);
+                    c.rotate(s.ang);
+                    c.fillStyle = s.col;
+                    c.strokeStyle = '#ca8a04';
+                    c.lineWidth = Math.max(0.8, r * 0.05);
+                    drawRoundRect(c, -s.w * r * 0.5, -s.h * r * 0.5, s.w * r, s.h * r, r * 0.07);
+                    c.fill();
+                    c.stroke();
+                    // היילייט עדין
+                    c.fillStyle = 'rgba(255,255,255,0.45)';
+                    c.fillRect(-s.w * r * 0.22, -s.h * r * 0.42, s.w * r * 0.22, s.h * r * 0.6);
+                    c.restore();
+                }
+
+                // קופסת צ'יפס אדומה טרפזית
+                c.fillStyle = '#dc2626';
+                c.strokeStyle = '#7f1d1d';
+                c.lineWidth = Math.max(1.1, r * 0.07);
+                c.lineJoin = 'round';
+                c.beginPath();
+                c.moveTo(-r * 0.72, -r * 0.16);
+                c.quadraticCurveTo(0, r * 0.14, r * 0.72, -r * 0.16);
+                c.lineTo(r * 0.5, r * 0.9);
+                c.lineTo(-r * 0.5, r * 0.9);
+                c.closePath();
+                c.fill();
+                c.stroke();
+
+                // פס זהוב קשתי על הקופסה
+                c.fillStyle = '#facc15';
+                c.beginPath();
+                c.moveTo(-r * 0.66, r * 0.08);
+                c.quadraticCurveTo(0, r * 0.34, r * 0.66, r * 0.08);
+                c.lineTo(r * 0.62, r * 0.28);
+                c.quadraticCurveTo(0, r * 0.54, -r * 0.62, r * 0.28);
+                c.closePath();
+                c.fill();
+            }
+
+            function drawFoodItem(f) {
+                const bob = Math.sin(elapsedSec * 3.4 + f.phase) * 2.2;
+                const pulse = f.isGiant ? (1 + Math.sin(elapsedSec * 6.5 + f.phase) * 0.08) : 1;
+                const r = f.radius * pulse;
+
+                ctx.save();
+                ctx.translate(f.x, f.y + bob);
+
+                // הילת זוהר למנות ענק / פיצה / שניצל / צ'יפס
+                if (f.isGiant || f.type === 'pizza' || f.type === 'schnitzel' || f.type === 'fries') {
+                    ctx.save();
+                    ctx.strokeStyle =
+                        f.type === 'schnitzel' ? '#fb923c' :
+                        f.type === 'fries' ? '#22d3ee' :
+                        f.type === 'pizza' ? '#facc15' : (FOOD_COLORS[f.type] || ['#fbbf24'])[0];
+                    ctx.globalAlpha = f.isGiant ? 0.78 : 0.48;
+                    ctx.lineWidth = (f.isGiant || f.type === 'schnitzel' || f.type === 'fries') ? 2.4 : 1.7;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, r * (f.isGiant ? 1.32 : 1.24), 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // צל רך
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+                ctx.beginPath();
+                ctx.ellipse(0, r * 0.85, r * 0.7, r * 0.26, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.rotate(f.rot);
+                if (f.type === 'sushi') drawSushi(ctx, r);
+                else if (f.type === 'hotdog') drawHotdog(ctx, r);
+                else if (f.type === 'hamburger') drawHamburger(ctx, r);
+                else if (f.type === 'pizza') drawPizza(ctx, r);
+                else if (f.type === 'schnitzel') drawSchnitzel(ctx, r);
+                else drawFries(ctx, r);
+
+                ctx.restore();
+            }
+
+            // ===== תולעים =====
+            function createWorm(name, x, y, skin, isPlayer) {
+                const diff = DIFFICULTIES[selectedDifficulty];
+                const ang = Math.random() * Math.PI * 2;
+                const startLen = isPlayer
+                    ? 12
+                    : diff.startMin + Math.floor(Math.random() * diff.startRand);
+                const segments = [];
+                for (let i = 0; i < startLen; i++) {
+                    segments.push({
+                        x: x - Math.cos(ang) * i * SEGMENT_SPACING,
+                        y: y - Math.sin(ang) * i * SEGMENT_SPACING
+                    });
+                }
+                const baseSpeed = isPlayer ? 205 : 205 * diff.speedFactor;
+                return {
+                    name: name,
+                    skin: skin,
+                    isPlayer: isPlayer,
+                    angle: ang,
+                    targetAngle: ang,
+                    baseSpeed: baseSpeed,
+                    manualBoostSpeed: isPlayer ? 360 : 335 * diff.speedFactor,
+                    turnRate: isPlayer ? 5.5 : diff.turnRate,
+                    lengthScore: startLen,
+                    multiplierQueue: [],
+                    speedBoostTimer: 0,
+                    shieldTimer: isPlayer ? SPAWN_SHIELD_SEC : 0,
+                    segments: segments,
+                    alive: true,
+                    isManualBoosting: false,
+                    boostDropAccum: 0,
+                    aiDecisionTimer: 0,
+                    aiBoostTimer: 0
+                };
+            }
+
+            function spawnBot() {
+                const ang = Math.random() * Math.PI * 2;
+                const dist = 320 + Math.sqrt(Math.random()) * (ARENA_RADIUS - 520);
+                const name = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
+                const skin = SKINS[Math.floor(Math.random() * SKINS.length)];
+                worms.push(createWorm(name, Math.cos(ang) * dist, Math.sin(ang) * dist, skin, false));
+            }
+
+            function getWormRadius(w) {
+                return Math.min(26, 9 + Math.sqrt(Math.max(1, w.lengthScore)) * 0.85);
+            }
+
+            function killWorm(worm, reason, killer) {
+                if (!worm || !worm.alive) return;
+                worm.alive = false;
+
+                if (killer && killer.isPlayer && !worm.isPlayer) {
+                    playerKills++;
+                    playKillSound();
+                }
+
+                // הפצת שלל ענק (isGiant: true) לאורך גוף התולעת
+                const dropTypes = ['hamburger', 'hotdog', 'sushi', 'pizza', 'schnitzel', 'fries'];
+                const step = worm.segments.length > 55 ? 3 : 2;
+                for (let i = 0; i < worm.segments.length; i += step) {
+                    const seg = worm.segments[i];
+                    if (!seg) continue;
+                    const type = dropTypes[Math.floor(Math.random() * dropTypes.length)];
+                    foods.push({
+                        x: seg.x + (Math.random() - 0.5) * 18,
+                        y: seg.y + (Math.random() - 0.5) * 18,
+                        type: type,
+                        radius: getFoodRadius(type, true),
+                        isGiant: true,
+                        owner: null,
+                        droppedAt: 0,
+                        phase: Math.random() * Math.PI * 2,
+                        rot: Math.random() * Math.PI * 2,
+                        rotSpeed: (Math.random() - 0.5) * 0.9
+                    });
+                }
+
+                const head = worm.segments[0];
+                if (head) {
+                    spawnParticles(head.x, head.y, 'schnitzel', 24, ['#fde047', '#fb923c', '#22d3ee', '#ef4444']);
+                }
+
+                if (worm.isPlayer && gameState === 'playing') {
+                    playGameOverSound();
+                    gameState = 'gameover';
+                    mouseBoostHeld = false;
+                    keyBoostHeld = false;
+                    btnBoostHeld = false;
+                    if (boostBtn) boostBtn.classList.remove('active');
+
+                    if (playerMaxLength > bestScore) {
+                        bestScore = Math.floor(playerMaxLength);
+                        writeStorage('glow_worms_v6_best', String(bestScore));
+                    }
+
+                    if (deathReasonEl) deathReasonEl.textContent = reason || 'התנגשת בתולעת אחרת!';
+                    if (finalLengthEl) finalLengthEl.textContent = String(Math.floor(playerMaxLength));
+                    if (finalBestEl) finalBestEl.textContent = String(bestScore);
+                    if (finalRankEl) finalRankEl.textContent = '#' + String(bestRank === 999 ? 1 : bestRank);
+                    if (finalKillsEl) finalKillsEl.textContent = String(playerKills);
+                    if (finalCombosEl) finalCombosEl.textContent = String(playerCombos);
+                    if (finalFriesEl) finalFriesEl.textContent = String(playerFriesCount);
+
+                    if (hud) hud.classList.add('hidden');
+                    if (gameOverOverlay) gameOverOverlay.classList.remove('hidden');
+                } else if (!worm.isPlayer) {
+                    const tid = setTimeout(function () {
+                        const activeBots = worms.filter(function (w) { return !w.isPlayer && w.alive; }).length;
+                        if (activeBots < BOT_COUNT) spawnBot();
+                    }, 950);
+                    botRespawnTimers.push(tid);
+                }
+            }
+
+            // ===== AI של הבוטים =====
+            function updateBotAI(bot, dt) {
+                const diff = DIFFICULTIES[selectedDifficulty];
+                const head = bot.segments[0];
+                if (!head) return;
+
+                bot.aiDecisionTimer -= dt;
+                bot.aiBoostTimer -= dt;
+
+                const distCenter = Math.hypot(head.x, head.y);
+                if (distCenter > ARENA_RADIUS - 220) {
+                    bot.targetAngle = Math.atan2(-head.y, -head.x);
+                    bot.isManualBoosting = false;
+                    return;
+                }
+
+                // התחמקות מתולעים קרובות
+                let closest = diff.visionRadius;
+                let dangerAng = null;
+                for (let i = 0; i < worms.length; i++) {
+                    const other = worms[i];
+                    if (other === bot || !other.alive) continue;
+                    const step = other.segments.length > 34 ? 3 : 2;
+                    for (let j = 0; j < other.segments.length; j += step) {
+                        const seg = other.segments[j];
+                        if (!seg) continue;
+                        const d = Math.hypot(seg.x - head.x, seg.y - head.y);
+                        if (d < closest) {
+                            const toSeg = Math.atan2(seg.y - head.y, seg.x - head.x);
+                            if (Math.abs(normalizeAngle(toSeg - bot.angle)) < 1.15) {
+                                closest = d;
+                                dangerAng = toSeg;
+                            }
+                        }
+                    }
+                }
+
+                if (dangerAng !== null && Math.random() < diff.dodgeChance) {
+                    const angDiff = normalizeAngle(dangerAng - bot.angle);
+                    const wobble = selectedDifficulty === 'easy' ? (Math.random() - 0.5) * 0.7 : 0;
+                    bot.targetAngle = bot.angle + (angDiff > 0 ? -1.3 : 1.3) + wobble;
+                    bot.isManualBoosting = false;
+                    return;
+                }
+
+                if (bot.aiDecisionTimer <= 0) {
+                    bot.aiDecisionTimer = 0.25 + Math.random() * 0.35;
+                    let bestFood = null;
+                    let bestScore = -1;
+                    for (let i = 0; i < foods.length; i += 2) {
+                        const f = foods[i];
+                        const d = Math.hypot(f.x - head.x, f.y - head.y);
+                        if (d < 340) {
+                            let weight = 1;
+                            if (f.type === 'schnitzel') weight = selectedDifficulty === 'easy' ? 1.5 : 3.2;
+                            else if (f.type === 'fries') weight = selectedDifficulty === 'easy' ? 1.3 : 2.6;
+                            else if (f.type === 'hamburger') weight = 2.0;
+                            else if (f.type === 'pizza') weight = 2.1;
+                            if (f.isGiant) weight *= selectedDifficulty === 'easy' ? 1.3 : 2.2;
+                            const val = weight / (d + 25);
+                            if (val > bestScore) {
+                                bestScore = val;
+                                bestFood = f;
+                            }
+                        }
+                    }
+
+                    if (bestFood) {
+                        bot.targetAngle = Math.atan2(bestFood.y - head.y, bestFood.x - head.x);
+                    } else {
+                        bot.targetAngle += (Math.random() - 0.5) * 1.1;
+                    }
+
+                    if (bestFood && (bestFood.isGiant || bestFood.type === 'schnitzel') && bot.lengthScore > 20 && Math.random() < diff.manualBoostChance) {
+                        bot.isManualBoosting = true;
+                        bot.aiBoostTimer = 0.35;
+                    } else if (bot.aiBoostTimer <= 0) {
+                        bot.isManualBoosting = false;
+                    }
+                }
+            }
+
+            // ===== עדכון תולעת =====
+            function updateWorm(worm, dt) {
+                if (!worm || !worm.alive || worm.segments.length === 0) return;
+
+                if (worm.shieldTimer > 0) worm.shieldTimer = Math.max(0, worm.shieldTimer - dt);
+                if (worm.speedBoostTimer > 0) worm.speedBoostTimer = Math.max(0, worm.speedBoostTimer - dt);
+
+                if (worm.isPlayer && gameState === 'playing') {
+                    const dx = pointer.x - viewW * 0.5;
+                    const dy = pointer.y - viewH * 0.5;
+                    if (Math.hypot(dx, dy) > 10) {
+                        worm.targetAngle = Math.atan2(dy, dx);
+                    }
+                    const wantsManual = mouseBoostHeld || keyBoostHeld || btnBoostHeld;
+                    worm.isManualBoosting = wantsManual && worm.lengthScore > 15 && worm.speedBoostTimer <= 0;
+                } else {
+                    updateBotAI(worm, dt);
+                }
+
+                // סיבוב חלק
+                const angDiff = normalizeAngle(worm.targetAngle - worm.angle);
+                const maxTurn = worm.turnRate * dt * (worm.isManualBoosting ? 0.86 : 1);
+                worm.angle += Math.sign(angDiff) * Math.min(Math.abs(angDiff), maxTurn);
+
+                // חישוב מהירות: בוסט צ'יפס חינמי (~1.72x לשחקן, מרוסן לבוטים ברמה קלה)
+                let speed = worm.baseSpeed;
+                if (worm.speedBoostTimer > 0) {
+                    const factor = worm.isPlayer ? 1.72 : DIFFICULTIES[selectedDifficulty].friesBoostCapFactor;
+                    speed = worm.baseSpeed * factor;
+                } else if (worm.isManualBoosting && worm.lengthScore > 15) {
+                    speed = worm.manualBoostSpeed;
+                    worm.boostDropAccum += dt;
+                    if (worm.boostDropAccum > 0.22) {
+                        worm.boostDropAccum = 0;
+                        worm.lengthScore = Math.max(15, worm.lengthScore - 1);
+                        const tail = worm.segments[worm.segments.length - 1];
+                        if (tail) {
+                            foods.push({
+                                x: tail.x + (Math.random() - 0.5) * 6,
+                                y: tail.y + (Math.random() - 0.5) * 6,
+                                type: 'sushi',
+                                radius: 10,
+                                isGiant: false,
+                                owner: worm,
+                                droppedAt: elapsedSec,
+                                phase: Math.random() * Math.PI * 2,
+                                rot: Math.random() * Math.PI * 2,
+                                rotSpeed: 0.4
+                            });
+                        }
+                    }
+                } else {
+                    worm.isManualBoosting = false;
+                }
+
+                const head = worm.segments[0];
+                const newHead = {
+                    x: head.x + Math.cos(worm.angle) * speed * dt,
+                    y: head.y + Math.sin(worm.angle) * speed * dt
+                };
+                worm.segments.unshift(newHead);
+
+                const desiredLen = Math.max(6, Math.floor(worm.lengthScore));
+                while (worm.segments.length > desiredLen) {
+                    worm.segments.pop();
+                }
+
+                // שמירת מרווח אחיד בין חוליות
+                for (let i = 1; i < worm.segments.length; i++) {
+                    const prev = worm.segments[i - 1];
+                    const curr = worm.segments[i];
+                    const dx = prev.x - curr.x;
+                    const dy = prev.y - curr.y;
+                    const d = Math.hypot(dx, dy);
+                    if (d > SEGMENT_SPACING && d > 0.001) {
+                        const ratio = (d - SEGMENT_SPACING) / d;
+                        curr.x += dx * ratio * 0.9;
+                        curr.y += dy * ratio * 0.9;
+                    }
+                }
+
+                // חלקיקי שובל לבוסט צ'יפס
+                if (worm.speedBoostTimer > 0 && Math.random() < 0.72) {
+                    const colors = ['#22d3ee', '#fde047', '#fb923c', '#ffffff'];
+                    particles.push({
+                        x: newHead.x - Math.cos(worm.angle) * 14 + (Math.random() - 0.5) * 14,
+                        y: newHead.y - Math.sin(worm.angle) * 14 + (Math.random() - 0.5) * 14,
+                        vx: -Math.cos(worm.angle) * 90 + (Math.random() - 0.5) * 40,
+                        vy: -Math.sin(worm.angle) * 90 + (Math.random() - 0.5) * 40,
+                        r: 2.2 + Math.random() * 2.8,
+                        life: 0.75,
+                        decay: 2.6,
+                        color: colors[Math.floor(Math.random() * colors.length)]
+                    });
+                }
+
+                // ניצוצות עדינים למכפיל ×2 / ×3
+                const topMult = worm.multiplierQueue.length > 0 ? worm.multiplierQueue[0] : 0;
+                if (topMult > 0 && Math.random() < (topMult === 3 ? 0.38 : 0.22)) {
+                    const colors = topMult === 3 ? ['#fb923c', '#ef4444', '#fde047'] : ['#fde047', '#facc15'];
+                    particles.push({
+                        x: newHead.x + (Math.random() - 0.5) * 20,
+                        y: newHead.y + (Math.random() - 0.5) * 20,
+                        vx: (Math.random() - 0.5) * 35,
+                        vy: (Math.random() - 0.5) * 35,
+                        r: 1.8 + Math.random() * 2.2,
+                        life: 0.7,
+                        decay: 2.2,
+                        color: colors[Math.floor(Math.random() * colors.length)]
+                    });
+                }
+
+                if (worm.isPlayer) {
+                    if (worm.lengthScore > playerMaxLength) playerMaxLength = worm.lengthScore;
+                    if (playerMaxLength > bestScore) bestScore = Math.floor(playerMaxLength);
+                }
+
+                const r = getWormRadius(worm);
+                if (Math.hypot(newHead.x, newHead.y) > ARENA_RADIUS - r) {
+                    killWorm(worm, 'התנגשת בקיר הזירה!', null);
+                }
+            }
+
+            // ===== התנגשויות ואכילת מאכלים =====
+            function handleCollisions() {
+                for (let wIdx = 0; wIdx < worms.length; wIdx++) {
+                    const worm = worms[wIdx];
+                    if (!worm || !worm.alive || worm.segments.length === 0) continue;
+                    const head = worm.segments[0];
+                    const r = getWormRadius(worm);
+                    const magnetR = r + 52;
+                    const eatR = r + 14;
+
+                    for (let i = foods.length - 1; i >= 0; i--) {
+                        const f = foods[i];
+                        if (f.owner === worm && elapsedSec - f.droppedAt < 1.0) continue;
+
+                        const dx = head.x - f.x;
+                        const dy = head.y - f.y;
+                        const d = Math.hypot(dx, dy);
+
+                        if (d < magnetR && d > eatR && d > 0.001) {
+                            const pull = 0.16 * (1 - d / magnetR);
+                            f.x += dx * pull;
+                            f.y += dy * pull;
+                        } else if (d <= eatR) {
+                            if (f.type === 'pizza') {
+                                const res = pushMultiplier(worm, 2);
+                                spawnParticles(f.x, f.y, 'pizza', 12, ['#fde047', '#facc15', '#ffffff']);
+                                if (worm.isPlayer && gameState === 'playing') {
+                                    playEatSound('pizza', 0);
+                                    spawnText(f.x, f.y - 16, res === 'full' ? 'מקס׳ 5 מטענים!' : '×2 לאוכל הבא!', res === 'full' ? '#cbd5e1' : '#fde047', res === 'full' ? 1.0 : 1.25);
+                                }
+                            } else if (f.type === 'schnitzel') {
+                                const res = pushMultiplier(worm, 3);
+                                spawnParticles(f.x, f.y, 'schnitzel', 15, ['#fb923c', '#ef4444', '#fde047', '#ffffff']);
+                                if (worm.isPlayer && gameState === 'playing') {
+                                    playEatSound('schnitzel', 0);
+                                    spawnText(f.x, f.y - 18, res === 'full' ? 'מקס׳ 5 מטענים!' : '×3 לאוכל הבא!', res === 'full' ? '#cbd5e1' : '#fb923c', res === 'full' ? 1.0 : 1.38);
+                                }
+                            } else if (f.type === 'fries') {
+                                const addSec = f.isGiant ? 6.5 : 5.0;
+                                worm.speedBoostTimer = Math.min(MAX_SPEED_BOOST, worm.speedBoostTimer + addSec);
+                                spawnParticles(f.x, f.y, 'fries', 16, ['#22d3ee', '#fde047', '#fb923c', '#dc2626']);
+                                if (worm.isPlayer && gameState === 'playing') {
+                                    playerFriesCount++;
+                                    playEatSound('fries', 0);
+                                    spawnText(f.x, f.y - 18, 'בוסט מהירות! ⚡', '#67e8f9', 1.34);
+                                }
+                            } else {
+                                const baseGain = (FOOD_BASE_GAIN[f.type] || 1) + (f.isGiant ? 2 : 0);
+                                const mult = worm.multiplierQueue.length > 0 ? worm.multiplierQueue.shift() : 1;
+                                const gain = baseGain * mult;
+
+                                worm.lengthScore += gain;
+                                const burstCol = mult === 3
+                                    ? ['#fb923c', '#ef4444', '#fde047', '#ffffff']
+                                    : (mult === 2 ? ['#fde047', '#facc15', '#ffffff'] : null);
+                                spawnParticles(f.x, f.y, f.type, mult > 1 ? 14 : 6, burstCol);
+
+                                if (worm.isPlayer && gameState === 'playing') {
+                                    if (mult > 1) playerCombos++;
+                                    playEatSound(f.type, mult);
+                                    if (mult === 3) {
+                                        spawnText(f.x, f.y - 18, '+' + gain + ' (×3!)', '#fb923c', 1.48);
+                                    } else if (mult === 2) {
+                                        spawnText(f.x, f.y - 16, '+' + gain + ' (×2!)', '#fde047', 1.35);
+                                    } else {
+                                        spawnText(f.x, f.y - 12, '+' + gain, '#e2f8ea', 1.0 + (gain > 1 ? 0.1 : 0));
+                                    }
+                                }
+                            }
+                            foods.splice(i, 1);
+                        }
+                    }
+                }
+
+                if (foods.length < TARGET_FOOD_COUNT) {
+                    spawnFoods(TARGET_FOOD_COUNT - foods.length);
+                }
+
+                // התנגשות ראש בגוף
+                for (let i = 0; i < worms.length; i++) {
+                    const w1 = worms[i];
+                    if (!w1 || !w1.alive || w1.segments.length === 0) continue;
+                    if (w1.isPlayer && w1.shieldTimer > 0) continue;
+
+                    const h1 = w1.segments[0];
+                    const r1 = getWormRadius(w1) * 0.72;
+
+                    for (let j = 0; j < worms.length; j++) {
+                        if (i === j) continue;
+                        const w2 = worms[j];
+                        if (!w2 || !w2.alive) continue;
+                        const r2 = getWormRadius(w2) * 0.84;
+                        const hitSq = (r1 + r2) * (r1 + r2);
+
+                        for (let k = 0; k < w2.segments.length; k += 2) {
+                            const seg = w2.segments[k];
+                            if (!seg) continue;
+                            const dx = h1.x - seg.x;
+                            const dy = h1.y - seg.y;
+                            if (dx * dx + dy * dy < hitSq) {
+                                killWorm(w1, 'התנגשת בתולעת "' + w2.name + '"!', w2);
+                                break;
+                            }
+                        }
+                        if (!w1.alive) break;
+                    }
+                }
+
+                worms = worms.filter(function (w) { return w && (w.alive || w.isPlayer); });
+            }
+
+            // ===== ציור רקע, תולעים ומיני-מאפ =====
+            function drawBackground() {
+                ctx.fillStyle = '#060a14';
+                ctx.fillRect(0, 0, viewW, viewH);
+
+                ctx.save();
+                ctx.translate(viewW * 0.5, viewH * 0.5);
+                ctx.scale(camera.zoom, camera.zoom);
+                ctx.translate(-camera.x, -camera.y);
+
+                const grid = 68;
+                const vw = viewW / camera.zoom;
+                const vh = viewH / camera.zoom;
+                const x0 = Math.floor((camera.x - vw * 0.5) / grid) * grid;
+                const x1 = Math.ceil((camera.x + vw * 0.5) / grid) * grid;
+                const y0 = Math.floor((camera.y - vh * 0.5) / grid) * grid;
+                const y1 = Math.ceil((camera.y + vh * 0.5) / grid) * grid;
+
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let x = x0; x <= x1; x += grid) {
+                    ctx.moveTo(x, y0);
+                    ctx.lineTo(x, y1);
+                }
+                for (let y = y0; y <= y1; y += grid) {
+                    ctx.moveTo(x0, y);
+                    ctx.lineTo(x1, y);
+                }
+                ctx.stroke();
+
+                // גבול הזירה הזוהר
+                ctx.strokeStyle = '#ff3b30';
+                ctx.lineWidth = 14;
+                ctx.shadowColor = '#ff2d55';
+                ctx.shadowBlur = 24;
+                ctx.beginPath();
+                ctx.arc(0, 0, ARENA_RADIUS, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            function drawWorm(worm) {
+                if (!worm || !worm.alive || worm.segments.length === 0) return;
+                const r = getWormRadius(worm);
+                const len = worm.segments.length;
+                const topMult = worm.multiplierQueue.length > 0 ? worm.multiplierQueue[0] : 0;
+                const hasFriesBoost = worm.speedBoostTimer > 0;
+
+                ctx.save();
+
+                // שקיפות עדינה במהלך מגן פתיחה (2 שניות)
+                if (worm.isPlayer && worm.shieldTimer > 0) {
+                    ctx.globalAlpha = 0.65 + 0.35 * Math.sin(elapsedSec * 16);
+                }
+
+                // פסי מהירות (turbo wind-streaks) מאחורי הראש כשבוסט הצ'יפס פעיל
+                if (hasFriesBoost) {
+                    const head = worm.segments[0];
+                    ctx.save();
+                    ctx.translate(head.x, head.y);
+                    ctx.rotate(worm.angle);
+                    ctx.strokeStyle = '#22d3ee';
+                    ctx.lineWidth = 3;
+                    ctx.lineCap = 'round';
+                    ctx.shadowColor = '#22d3ee';
+                    ctx.shadowBlur = 12;
+                    for (let i = 0; i < 2; i++) {
+                        const offset = -r * (1.2 + i * 0.9) - ((elapsedSec * 60) % 14);
+                        ctx.beginPath();
+                        ctx.moveTo(offset - 8, -r * 0.9);
+                        ctx.lineTo(offset + 4, 0);
+                        ctx.lineTo(offset - 8, r * 0.9);
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                }
+
+                for (let i = len - 1; i >= 0; i--) {
+                    const seg = worm.segments[i];
+                    if (!seg) continue;
+
+                    let col;
+                    if (worm.skin.rainbow) {
+                        const hue = ((i * 12) + elapsedSec * 90) % 360;
+                        col = 'hsl(' + hue + ', 95%, 58%)';
+                    } else {
+                        col = worm.skin.colors[Math.floor(i / 4) % worm.skin.colors.length];
+                    }
+
+                    if (i === 0 || i % 3 === 0) {
+                        ctx.shadowColor = hasFriesBoost
+                            ? '#22d3ee'
+                            : (topMult === 3 ? '#fb923c' : (topMult === 2 ? '#facc15' : col));
+                        ctx.shadowBlur = (hasFriesBoost || topMult > 0 || worm.isManualBoosting) ? 18 : 8;
+                    } else {
+                        ctx.shadowBlur = 0;
+                    }
+
+                    const tailScale = i > len - 6 ? 0.65 + (len - i) * 0.06 : 1;
+                    ctx.fillStyle = col;
+                    ctx.beginPath();
+                    ctx.arc(seg.x, seg.y, r * tailScale, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                const head = worm.segments[0];
+
+                // טבעת באף ×2 או טבעת כפולה לוהטת ×3
+                if (topMult === 2) {
+                    const p = 1 + Math.sin(elapsedSec * 10) * 0.14;
+                    ctx.save();
+                    ctx.strokeStyle = '#fde047';
+                    ctx.shadowColor = '#facc15';
+                    ctx.shadowBlur = 16;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(head.x, head.y, r * 1.42 * p, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                } else if (topMult === 3) {
+                    const p = 1 + Math.sin(elapsedSec * 13) * 0.15;
+                    ctx.save();
+                    ctx.strokeStyle = '#fb923c';
+                    ctx.shadowColor = '#ef4444';
+                    ctx.shadowBlur = 22;
+                    ctx.lineWidth = 3.5;
+                    ctx.beginPath();
+                    ctx.arc(head.x, head.y, r * 1.44 * p, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    ctx.strokeStyle = '#fde047';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(head.x, head.y, r * 1.7 * (1 + Math.sin(elapsedSec * 13 + 1.1) * 0.1), 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // עיניים
+                ctx.shadowBlur = 0;
+                const eyeDist = r * 0.5;
+                const eyeR = r * 0.34;
+                const pupilR = eyeR * 0.54;
+                [-1, 1].forEach(function (side) {
+                    const ex = head.x + Math.cos(worm.angle + 0.55 * side) * eyeDist;
+                    const ey = head.y + Math.sin(worm.angle + 0.55 * side) * eyeDist;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(ex, ey, eyeR, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    const px = ex + Math.cos(worm.angle) * (eyeR * 0.28);
+                    const py = ey + Math.sin(worm.angle) * (eyeR * 0.28);
+                    ctx.fillStyle = '#0f172a';
+                    ctx.beginPath();
+                    ctx.arc(px, py, pupilR, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                // שם
+                ctx.font = 'bold ' + Math.max(12, Math.min(16, r * 0.88)) + "px 'Segoe UI', Tahoma, Arial, sans-serif";
+                ctx.textAlign = 'center';
+                ctx.fillStyle = hasFriesBoost ? '#67e8f9' : (topMult === 3 ? '#fed7aa' : (topMult === 2 ? '#fef08a' : 'rgba(255,255,255,0.92)'));
+                ctx.shadowColor = 'rgba(0,0,0,0.85)';
+                ctx.shadowBlur = 6;
+                const label = (topMult > 0 ? worm.name + ' ×' + topMult : worm.name) + (hasFriesBoost ? ' ⚡' : '');
+                ctx.fillText(label, head.x, head.y - r - 12);
+
+                ctx.restore();
+            }
+
+            function drawMinimap() {
+                if (!minimapCtx || !minimapCanvas) return;
+                const w = minimapCanvas.width;
+                const h = minimapCanvas.height;
+                const r = w * 0.5 - 4;
+                minimapCtx.clearRect(0, 0, w, h);
+
+                minimapCtx.fillStyle = 'rgba(12, 19, 36, 0.84)';
+                minimapCtx.beginPath();
+                minimapCtx.arc(w * 0.5, h * 0.5, r, 0, Math.PI * 2);
+                minimapCtx.fill();
+
+                minimapCtx.strokeStyle = 'rgba(255, 59, 48, 0.72)';
+                minimapCtx.lineWidth = 2;
+                minimapCtx.stroke();
+
+                // פעימות אוכל ענק / שניצל / צ'יפס
+                for (let i = 0; i < foods.length; i += 2) {
+                    const f = foods[i];
+                    if (!f.isGiant) continue;
+                    const mx = w * 0.5 + (f.x / ARENA_RADIUS) * r;
+                    const my = h * 0.5 + (f.y / ARENA_RADIUS) * r;
+                    minimapCtx.fillStyle = f.type === 'fries' ? '#22d3ee' : 'rgba(251, 191, 36, 0.85)';
+                    minimapCtx.beginPath();
+                    minimapCtx.arc(mx, my, 1.8, 0, Math.PI * 2);
+                    minimapCtx.fill();
+                }
+
+                // תולעים
+                for (let i = 0; i < worms.length; i++) {
+                    const worm = worms[i];
+                    if (!worm || !worm.alive || worm.segments.length === 0) continue;
+                    const head = worm.segments[0];
+                    const mx = w * 0.5 + (head.x / ARENA_RADIUS) * r;
+                    const my = h * 0.5 + (head.y / ARENA_RADIUS) * r;
+                    minimapCtx.fillStyle = worm.isPlayer ? '#ffffff' : 'rgba(148, 163, 184, 0.6)';
+                    minimapCtx.beginPath();
+                    minimapCtx.arc(mx, my, worm.isPlayer ? 4 : 2, 0, Math.PI * 2);
+                    minimapCtx.fill();
+                }
+            }
+
+            function updateHUD() {
+                if (!playerWorm) return;
+                if (scoreDisplay) scoreDisplay.textContent = String(Math.floor(playerWorm.lengthScore));
+                if (killsDisplay) killsDisplay.textContent = String(playerKills);
+
+                // תג מכפילים ×2 / ×3
+                if (multiplierPill && multiplierText && multiplierQueueBadges) {
+                    const q = playerWorm.multiplierQueue;
+                    if (q.length > 0) {
+                        const front = q[0];
+                        multiplierPill.classList.remove('hidden', 'buff-x2', 'buff-x3');
+                        multiplierPill.classList.add(front === 3 ? 'buff-x3' : 'buff-x2');
+                        multiplierText.textContent = front === 3 ? '×3 פעיל' : '×2 פעיל';
+                        multiplierQueueBadges.innerHTML = '';
+                        for (let i = 0; i < q.length; i++) {
+                            const chip = document.createElement('span');
+                            chip.className = 'q-chip ' + (q[i] === 3 ? 'q3' : 'q2');
+                            chip.textContent = '×' + q[i];
+                            multiplierQueueBadges.appendChild(chip);
+                        }
+                    } else {
+                        multiplierPill.classList.add('hidden');
+                    }
+                }
+
+                // תג בוסט צ'יפס
+                if (speedBoostPill && speedBoostText && speedBarFill) {
+                    if (playerWorm.speedBoostTimer > 0) {
+                        speedBoostPill.classList.remove('hidden');
+                        speedBoostText.textContent = '⚡ מהירות! ' + playerWorm.speedBoostTimer.toFixed(1) + 's';
+                        const pct = Math.max(0, Math.min(100, (playerWorm.speedBoostTimer / MAX_SPEED_BOOST) * 100));
+                        speedBarFill.style.width = pct + '%';
+                    } else {
+                        speedBoostPill.classList.add('hidden');
+                    }
+                }
+
+                // לוח מובילים (Top 8 + שחקן למטה אם מחוץ ל-Top 8)
+                const aliveSorted = worms.filter(function (w) { return w && w.alive; }).sort(function (a, b) {
+                    return b.lengthScore - a.lengthScore;
+                });
+
+                const myIdx = aliveSorted.findIndex(function (w) { return w.isPlayer; });
+                if (myIdx !== -1) {
+                    const rank = myIdx + 1;
+                    if (rank < bestRank) bestRank = rank;
+                    if (rankDisplay) rankDisplay.textContent = '#' + rank + '/' + aliveSorted.length;
+                }
+
+                if (leaderboardList) {
+                    leaderboardList.innerHTML = '';
+                    const top8 = aliveSorted.slice(0, 8);
+                    top8.forEach(function (w, idx) {
+                        const li = document.createElement('li');
+                        li.className = 'lb-row' + (w.isPlayer ? ' me' : '');
+                        const n = document.createElement('span');
+                        n.className = 'lb-name';
+                        n.textContent = (idx + 1) + '. ' + w.name;
+                        const s = document.createElement('span');
+                        s.textContent = String(Math.floor(w.lengthScore));
+                        li.appendChild(n);
+                        li.appendChild(s);
+                        leaderboardList.appendChild(li);
+                    });
+
+                    if (myIdx >= 8 && playerWorm.alive) {
+                        const li = document.createElement('li');
+                        li.className = 'lb-row me';
+                        const n = document.createElement('span');
+                        n.className = 'lb-name';
+                        n.textContent = (myIdx + 1) + '. ' + playerWorm.name;
+                        const s = document.createElement('span');
+                        s.textContent = String(Math.floor(playerWorm.lengthScore));
+                        li.appendChild(n);
+                        li.appendChild(s);
+                        leaderboardList.appendChild(li);
+                    }
+                }
+            }
+
+            // ===== שליטה במסכים =====
+            function startGame() {
+                playClick();
+                clearBotTimers();
+
+                const rawName = playerNameInput ? playerNameInput.value.trim() : '';
+                const name = rawName || 'שחקן';
+                writeStorage('glow_worms_v6_name', rawName);
+                writeStorage('glow_worms_v6_skin', String(selectedSkinIndex));
+
+                foods = [];
+                worms = [];
+                particles = [];
+                floatingTexts = [];
+                playerKills = 0;
+                playerCombos = 0;
+                playerFriesCount = 0;
+                playerMaxLength = 12;
+                bestRank = 999;
+                mouseBoostHeld = false;
+                keyBoostHeld = false;
+                btnBoostHeld = false;
+
+                spawnFoods(TARGET_FOOD_COUNT);
+
+                const skin = SKINS[selectedSkinIndex] || SKINS[0];
+                playerWorm = createWorm(name, 0, 0, skin, true);
+                worms.push(playerWorm);
+
+                for (let i = 0; i < BOT_COUNT; i++) spawnBot();
+
+                camera.x = 0;
+                camera.y = 0;
+                camera.zoom = 1;
+                pointer.x = viewW * 0.5 + 120;
+                pointer.y = viewH * 0.5;
+
+                gameState = 'playing';
+                if (menuOverlay) menuOverlay.classList.add('hidden');
+                if (gameOverOverlay) gameOverOverlay.classList.add('hidden');
+                if (hud) hud.classList.remove('hidden');
+                updateHUD();
+            }
+
+            function returnToMenu() {
+                playClick();
+                clearBotTimers();
+                gameState = 'menu';
+                mouseBoostHeld = false;
+                keyBoostHeld = false;
+                btnBoostHeld = false;
+                if (boostBtn) boostBtn.classList.remove('active');
+
+                if (hud) hud.classList.add('hidden');
+                if (gameOverOverlay) gameOverOverlay.classList.add('hidden');
+                if (menuOverlay) menuOverlay.classList.remove('hidden');
+
+                foods = [];
+                worms = [];
+                particles = [];
+                floatingTexts = [];
+                playerWorm = null;
+                spawnFoods(180);
+                for (let i = 0; i < 10; i++) spawnBot();
+            }
+
+            function setDifficulty(key) {
+                if (!DIFFICULTIES[key]) return;
+                selectedDifficulty = key;
+                diffButtons.forEach(function (btn) {
+                    btn.classList.toggle('selected', btn.getAttribute('data-diff') === key);
+                });
+                if (diffDesc) diffDesc.textContent = DIFFICULTIES[key].desc;
+            }
+
+            function buildSkins() {
+                if (!skinSelector) return;
+                skinSelector.innerHTML = '';
+                SKINS.forEach(function (skin, idx) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.title = skin.name;
+                    btn.setAttribute('aria-label', skin.name);
+                    btn.className = 'skin-btn' + (idx === selectedSkinIndex ? ' selected' : '');
+                    btn.style.background = skin.swatch;
+                    btn.addEventListener('click', function () {
+                        playClick();
+                        selectedSkinIndex = idx;
+                        const all = skinSelector.querySelectorAll('.skin-btn');
+                        all.forEach(function (el, i) { el.classList.toggle('selected', i === idx); });
+                    });
+                    skinSelector.appendChild(btn);
+                });
+            }
+
+            // ===== חיבור אירועים =====
+            const savedName = readStorage('glow_worms_v6_name', '');
+            if (playerNameInput && savedName) playerNameInput.value = savedName;
+            const savedSkin = parseInt(readStorage('glow_worms_v6_skin', '0'), 10);
+            if (!isNaN(savedSkin) && savedSkin >= 0 && savedSkin < SKINS.length) {
+                selectedSkinIndex = savedSkin;
+            }
+
+            buildSkins();
+            setDifficulty('easy');
+
+            diffButtons.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    playClick();
+                    setDifficulty(btn.getAttribute('data-diff'));
+                });
+            });
+
+            if (startBtn) startBtn.addEventListener('click', startGame);
+            if (restartBtn) restartBtn.addEventListener('click', startGame);
+            if (backToMenuBtn) backToMenuBtn.addEventListener('click', returnToMenu);
+
+            if (muteBtn) {
+                muteBtn.addEventListener('click', function () {
+                    ensureAudio();
+                    isMuted = !isMuted;
+                    muteBtn.textContent = isMuted ? '🔇' : '🔊';
+                });
+            }
+
+            if (playerNameInput) {
+                playerNameInput.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter') startGame();
+                });
+            }
+
+            canvas.addEventListener('mousemove', function (e) {
+                if (gameState !== 'playing') return;
+                pointer.x = e.clientX;
+                pointer.y = e.clientY;
+            });
+
+            canvas.addEventListener('mousedown', function (e) {
+                if (gameState !== 'playing') return;
+                if (e.button === 0) mouseBoostHeld = true;
+            });
+
+            window.addEventListener('mouseup', function () { mouseBoostHeld = false; });
+
+            canvas.addEventListener('touchstart', function (e) {
+                if (gameState !== 'playing' || !e.touches || !e.touches[0]) return;
+                pointer.x = e.touches[0].clientX;
+                pointer.y = e.touches[0].clientY;
+            }, { passive: true });
+
+            canvas.addEventListener('touchmove', function (e) {
+                if (gameState !== 'playing' || !e.touches || !e.touches[0]) return;
+                pointer.x = e.touches[0].clientX;
+                pointer.y = e.touches[0].clientY;
+            }, { passive: true });
+
+            if (boostBtn) {
+                const down = function (e) {
+                    if (gameState !== 'playing') return;
+                    if (e && e.cancelable) e.preventDefault();
+                    btnBoostHeld = true;
+                    boostBtn.classList.add('active');
+                };
+                const up = function () {
+                    btnBoostHeld = false;
+                    boostBtn.classList.remove('active');
+                };
+                boostBtn.addEventListener('pointerdown', down);
+                boostBtn.addEventListener('pointerup', up);
+                boostBtn.addEventListener('pointercancel', up);
+                boostBtn.addEventListener('pointerleave', up);
+            }
+
+            window.addEventListener('keydown', function (e) {
+                const tag = document.activeElement ? document.activeElement.tagName : '';
+                if (gameState === 'playing' && tag !== 'INPUT' && e.code === 'Space') {
+                    e.preventDefault();
+                    keyBoostHeld = true;
+                }
+            });
+
+            window.addEventListener('keyup', function (e) {
+                if (e.code === 'Space') keyBoostHeld = false;
+            });
+
+            // ===== לולאת המשחק הראשית =====
+            function tick(now) {
+                const dt = Math.min(0.05, Math.max(0.001, (now - lastTimeMs) / 1000));
+                lastTimeMs = now;
+                elapsedSec += dt;
+
+                try {
+                    if (gameState === 'playing' && playerWorm && playerWorm.alive && playerWorm.segments[0]) {
+                        const head = playerWorm.segments[0];
+                        camera.x += (head.x - camera.x) * Math.min(1, dt * 8);
+                        camera.y += (head.y - camera.y) * Math.min(1, dt * 8);
+                        const targetZoom = Math.max(0.54, 1 - Math.sqrt(Math.max(1, playerWorm.lengthScore)) * 0.012);
+                        camera.zoom += (targetZoom - camera.zoom) * Math.min(1, dt * 4);
+                    } else {
+                        camera.x = Math.cos(elapsedSec * 0.22) * 320;
+                        camera.y = Math.sin(elapsedSec * 0.22) * 320;
+                        camera.zoom = 0.85;
+                    }
+
+                    for (let i = 0; i < worms.length; i++) updateWorm(worms[i], dt);
+                    handleCollisions();
+
+                    for (let i = 0; i < foods.length; i++) {
+                        foods[i].rot += foods[i].rotSpeed * dt;
+                    }
+
+                    for (let i = particles.length - 1; i >= 0; i--) {
+                        const p = particles[i];
+                        p.x += p.vx * dt;
+                        p.y += p.vy * dt;
+                        p.vx *= 0.94;
+                        p.vy *= 0.94;
+                        p.life -= p.decay * dt;
+                        if (p.life <= 0) particles.splice(i, 1);
+                    }
+
+                    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                        const t = floatingTexts[i];
+                        t.y += t.vy * dt;
+                        t.life -= 1.15 * dt;
+                        if (t.life <= 0) floatingTexts.splice(i, 1);
+                    }
+
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    drawBackground();
+
+                    ctx.save();
+                    ctx.translate(viewW * 0.5, viewH * 0.5);
+                    ctx.scale(camera.zoom, camera.zoom);
+                    ctx.translate(-camera.x, -camera.y);
+
+                    const vw = viewW / camera.zoom;
+                    const vh = viewH / camera.zoom;
+                    const minX = camera.x - vw * 0.5 - 60;
+                    const maxX = camera.x + vw * 0.5 + 60;
+                    const minY = camera.y - vh * 0.5 - 60;
+                    const maxY = camera.y + vh * 0.5 + 60;
+
+                    for (let i = 0; i < foods.length; i++) {
+                        const f = foods[i];
+                        if (f.x >= minX && f.x <= maxX && f.y >= minY && f.y <= maxY) {
+                            drawFoodItem(f);
+                        }
+                    }
+
+                    for (let i = 0; i < particles.length; i++) {
+                        const p = particles[i];
+                        ctx.save();
+                        ctx.globalAlpha = Math.max(0, p.life);
+                        ctx.fillStyle = p.color;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                    }
+
+                    for (let i = 0; i < worms.length; i++) {
+                        if (!worms[i].isPlayer) drawWorm(worms[i]);
+                    }
+                    if (playerWorm && playerWorm.alive) drawWorm(playerWorm);
+
+                    ctx.textAlign = 'center';
+                    for (let i = 0; i < floatingTexts.length; i++) {
+                        const t = floatingTexts[i];
+                        ctx.save();
+                        ctx.globalAlpha = Math.max(0, t.life);
+                        ctx.font = '900 ' + Math.round(16 * t.scale) + "px 'Segoe UI', Tahoma, Arial, sans-serif";
+                        ctx.fillStyle = t.color;
+                        ctx.shadowColor = 'rgba(0,0,0,0.88)';
+                        ctx.shadowBlur = 5;
+                        ctx.fillText(t.text, t.x, t.y);
+                        ctx.restore();
+                    }
+
+                    ctx.restore();
+
+                    if (gameState === 'playing') {
+                        drawMinimap();
+                        hudTimer += dt;
+                        if (hudTimer >= 0.08) {
+                            hudTimer = 0;
+                            updateHUD();
+                        }
+                    }
+                } catch (err) {
+                    console.error('Game loop error:', err);
+                }
+
+                requestAnimationFrame(tick);
+            }
+
+            // אתחול רקע חי והפעלת המשחק
+            spawnFoods(180);
+            for (let i = 0; i < 10; i++) spawnBot();
+            lastTimeMs = performance.now();
+            requestAnimationFrame(tick);
+        });
+    </script>
+
+<style>#sa-credit{position:fixed;bottom:8px;left:8px;z-index:2147483647;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 16px);padding:5px 12px;border-radius:999px;background:rgba(12,10,32,.85);color:#fff;font:600 12px/1.3 system-ui,Arial,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.35);user-select:auto;-webkit-user-select:auto;cursor:default}#sa-credit a{color:#ffd23f;text-decoration:underline;white-space:nowrap}#sa-credit .sa-i{display:none}#sa-credit.min{bottom:auto;top:50%;left:0;transform:translateY(-50%);padding:6px 7px;border-radius:0 10px 10px 0;cursor:pointer;opacity:.75}#sa-credit.min>*{display:none}#sa-credit.min .sa-i{display:inline}</style><div id="sa-credit" dir="rtl" title="מי בנה את המשחק"><span class="sa-i">🏷️</span><span>🚧 בבנייה ·</span><span>נבנה ע״י <b>שלומקה לזר</b> בסטודיו המשחקים</span><a href="../">עוד משחקים</a></div><script>(function(){var c=document.getElementById("sa-credit");function m(){c.classList.add("min")}setTimeout(m,6000);addEventListener("keydown",m,{once:true});c.addEventListener("click",function(e){if(c.classList.contains("min")){e.preventDefault();c.classList.remove("min");setTimeout(m,5000)}})})()</script>
+</body>
+</html>
