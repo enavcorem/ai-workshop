@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>בדיקת חיבור בין שני מחשבים</title>
+<meta name="robots" content="noindex">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #0f172a; color: #f1f5f9; font-family: "Segoe UI", system-ui, sans-serif; font-size: 18px; line-height: 1.6; padding: 28px 16px 40px; }
+  main { max-width: 640px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 30px; }
+  .lead { margin: 0 0 20px; color: #cbd5e1; }
+  .box { background: #1e293b; border-radius: 16px; padding: 16px 18px; margin-bottom: 14px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  button, input { font: inherit; border-radius: 10px; border: 2px solid transparent; padding: 8px 16px; }
+  button { background: #38bdf8; color: #082f49; font-weight: 700; cursor: pointer; }
+  button:disabled { background: #334155; color: #cbd5e1; cursor: default; }
+  input { background: #0f172a; color: #fff; border-color: #475569; }
+  #codeIn { width: 110px; text-align: center; letter-spacing: 4px; }
+  #urlIn { width: 100%; direction: ltr; text-align: left; font-size: 15px; }
+  :focus-visible { outline: 3px solid #facc15; outline-offset: 2px; }
+  #code { font-size: 44px; font-weight: 800; letter-spacing: 8px; color: #facc15; line-height: 1.2; }
+  #result { font-size: 21px; font-weight: 700; white-space: pre-line; }
+  #details { font-size: 15px; color: #cbd5e1; white-space: pre-line; }
+  .hide { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🌐 בדיקת חיבור</h1>
+  <p class="lead">בודקים אם שני מחשבים ברשת הזו יכולים לשחק יחד. פותחים את הדף בשני המחשבים.</p>
+
+  <div class="box hide" id="urlBox">
+    <label for="urlIn">כתובת מסד הנתונים מ-Firebase:</label>
+    <input id="urlIn" placeholder="https://....firebasedatabase.app">
+    <button id="urlBtn" style="margin-top:10px">לשמור</button>
+  </div>
+
+  <div class="box"><b>שלב 1: חיבור לשרת</b><div id="step1" role="status">בודק...</div></div>
+
+  <div class="box">
+    <b>שלב 2: שני מחשבים</b>
+    <div class="row" style="margin-top:8px">
+      <button id="hostBtn" disabled>מחשב ראשון: ליצור קוד</button>
+      <span id="code"></span>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <label for="codeIn">מחשב שני:</label>
+      <input id="codeIn" inputmode="numeric" maxlength="4" placeholder="1234">
+      <button id="joinBtn" disabled>להתחבר</button>
+    </div>
+  </div>
+
+  <div class="box"><div id="result" role="status">עוד לא התחלנו.</div><div id="details"></div></div>
+</main>
+
+<script type="module">
+  // אחרי שהמורה פותחת את הפרויקט, מדביקים כאן את הכתובת, ואז לא צריך להקליד אותה בכל מחשב
+  const DB_URL = "https://studio-game-d633c-default-rtdb.europe-west1.firebasedatabase.app";
+
+  const RATE = 15;          // הודעות בשנייה, כמו במשחק
+  const TEST_SECONDS = 20;
+  const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
+  const $ = (id) => document.getElementById(id);
+  const result = (t) => { $("result").textContent = t; };
+
+  let saved = "";
+  try { saved = localStorage.getItem("bdikat-hibur-url") || ""; } catch (e) {}
+  const url = DB_URL || saved;
+
+  if (!DB_URL) {
+    $("urlBox").classList.remove("hide");
+    $("urlIn").value = saved;
+    $("urlBtn").onclick = () => {
+      const v = $("urlIn").value.trim().replace(/\/+$/, "");
+      if (!/^https:\/\/[a-z0-9.-]+\.(firebasedatabase\.app|firebaseio\.com)$/.test(v)) return result("הכתובת לא נראית נכונה. היא מתחילה ב-https ונגמרת ב-firebasedatabase.app");
+      try { localStorage.setItem("bdikat-hibur-url", v); } catch (e) {}
+      location.reload();
+    };
+  }
+
+  if (!url) $("step1").textContent = "מחכה לכתובת מסד הנתונים.";
+  else start();
+
+  async function start() {
+    let fb, db;
+    try {
+      const app = await import(SDK + "firebase-app.js");
+      fb = await import(SDK + "firebase-database.js");
+      db = fb.getDatabase(app.initializeApp({ databaseURL: url }));
+    } catch (e) {
+      $("step1").textContent = "❌ הקבצים של Firebase לא נטענו. אין אינטרנט, או שהרשת חוסמת את gstatic.com.";
+      $("details").textContent = String(e);
+      return;
+    }
+    const { ref, set, get, onValue, onDisconnect, remove } = fb;
+    const room = (code, part) => ref(db, "games/bdika/rooms/" + code + (part ? "/" + part : ""));
+
+    let connected = false;
+    onValue(ref(db, ".info/connected"), (s) => {
+      connected = s.val() === true;
+      if (connected) $("step1").textContent = "✅ מחובר לשרת. אפשר לעבור לשלב 2.";
+      $("hostBtn").disabled = $("joinBtn").disabled = !connected;
+    });
+    setTimeout(() => {
+      if (!connected) $("step1").textContent = "❌ אין חיבור לשרת אחרי 15 שניות. כנראה הרשת חוסמת את הכתובת הזו.";
+    }, 15000);
+
+    const fail = (e) => result(String(e).includes("ermission") ? "❌ Firebase סירב. כנראה הכללים (Rules) עוד לא הודבקו." : "❌ תקלה: " + e);
+    const lock = () => { $("hostBtn").remove(); $("joinBtn").disabled = true; $("codeIn").disabled = true; };
+
+    // ---- מחשב ראשון: שולח מצב כמו במשחק, ומודד כמה זמן לוקח עד שחוזרת תשובה ----
+    $("hostBtn").onclick = async () => {
+      try {
+        const code = String(Math.floor(1000 + Math.random() * 9000));
+        if ((await get(room(code))).exists()) return result("הקוד תפוס, לוחצים שוב.");
+        await onDisconnect(room(code)).remove();
+        await set(room(code, "h"), Date.now());
+        lock();
+        $("code").textContent = code;
+        result("מקלידים את הקוד במחשב השני.");
+        const stopWait = onValue(room(code, "g"), (s) => {
+          if (!s.exists()) return;
+          stopWait();
+          measure(code);
+        });
+      } catch (e) { fail(e); }
+    };
+
+    function measure(code) {
+      const sentAt = {}, trips = [];
+      let n = 0, bytes = 0;
+      onValue(room(code, "k"), (s) => {
+        const back = parseInt(s.val(), 10);
+        if (sentAt[back]) { trips.push(performance.now() - sentAt[back]); delete sentAt[back]; }
+      });
+      const timer = setInterval(() => {
+        n++;
+        // 24 מספרים, בערך כמו מצב של משחק כדורגל
+        const state = n + "|" + Array.from({ length: 24 }, () => (Math.random() * 40 - 20).toFixed(2)).join(",");
+        sentAt[n] = performance.now();
+        bytes += state.length + 90;      // 90 = הערכה של העטיפה מסביב להודעה
+        set(room(code, "s"), state).catch((e) => { clearInterval(timer); fail(e); });
+        result("בודק... " + Math.max(0, TEST_SECONDS - Math.floor(n / RATE)));
+        if (n >= TEST_SECONDS * RATE) {
+          clearInterval(timer);
+          setTimeout(() => finish(code, trips, n, bytes), 1500);
+        }
+      }, 1000 / RATE);
+    }
+
+    function finish(code, trips, n, bytes) {
+      remove(room(code)).catch(() => {});
+      if (!trips.length) return result("❌ ההודעות יצאו, אבל שום תשובה לא חזרה מהמחשב השני.");
+      trips.sort((a, b) => a - b);
+      const mid = Math.round(trips[Math.floor(trips.length / 2)]);
+      const slow = Math.round(trips[Math.floor(trips.length * 0.95)]);
+      const mbHour = bytes / TEST_SECONDS * 3600 / 1e6;
+      result(mid < 200 ? "✅ עובד מעולה! אפשר לבנות את המשחק מול חבר."
+        : mid < 400 ? "🟡 עובד, עם עיכוב קטן שמרגישים."
+        : "🟠 מתחבר, אבל לאט מדי לכדורגל מהיר.");
+      $("details").textContent = "הלוך ושוב: " + mid + " אלפיות שנייה (ברגעים איטיים: " + slow + ")\n"
+        + "תשובות שחזרו: " + trips.length + " מתוך " + n + "\n"
+        + "תעבורה משוערת: " + mbHour.toFixed(0) + "MB לשעת משחק, כלומר בערך " + Math.floor(360 / mbHour) + " שעות משחק ביום בחינם";
+    }
+
+    // ---- מחשב שני: מחזיר תשובה על כל הודעה ----
+    $("joinBtn").onclick = async () => {
+      const code = $("codeIn").value.trim();
+      if (!/^\d{4}$/.test(code)) return result("צריך בדיוק 4 ספרות.");
+      try {
+        if (!(await get(room(code, "h"))).exists()) return result("אין חדר עם הקוד הזה. בודקים את הספרות.");
+        lock();
+        await set(room(code, "g"), Date.now());
+        result("✅ מחובר! התוצאה תופיע במחשב הראשון.");
+        let got = 0;
+        onValue(room(code, "s"), (s) => {
+          if (!s.exists()) return;
+          got++;
+          $("details").textContent = "הודעות שהגיעו: " + got;
+          set(room(code, "k"), String(parseInt(s.val(), 10))).catch(() => {});
+        });
+      } catch (e) { fail(e); }
+    };
+  }
+</script>
+</body>
+</html>
