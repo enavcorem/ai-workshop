@@ -406,6 +406,7 @@
   function renderToday(){
     var t = S.today;
     document.getElementById("today").innerHTML = '<div class="lb">📣 '+esc(t.label)+'</div><div class="tt">'+esc(t.title)+'</div><div class="tx">'+esc(t.text)+'</div>'
+      + (t.test ? '<div class="help"><a class="btn main" href="'+esc(t.test.href)+'" target="_blank" rel="noopener">'+esc(t.test.btn)+'</a><div class="tx" style="margin-top:6px">'+esc(t.test.text)+'</div></div>' : '')
       + (t.help && t.help.length ? '<div class="help"><div class="help-h">'+esc(t.helpTitle || "🆘 תקועים?")+'</div>'
         + t.help.map(function(h){ return '<details><summary>'+esc(h.q)+'</summary><p>'+esc(h.a)+'</p></details>'; }).join("") + '</div>' : '');
   }
