@@ -1205,38 +1205,6 @@
             return tex;
         }
 
-        function createBallTexture() {
-            const canvas = document.createElement('canvas');
-            canvas.width = 512;
-            canvas.height = 256;
-            const ctx = canvas.getContext('2d');
-
-            ctx.fillStyle = '#f8fafc';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            // מחומשים קלאסיים של כדורגל
-            ctx.fillStyle = '#111827';
-            const cols = 6;
-            const rows = 3;
-            for (let r = 0; r < rows; r++) {
-                for (let c = 0; c < cols; c++) {
-                    const cx = (c + (r % 2) * 0.5) * (canvas.width / cols) + 25;
-                    const cy = r * (canvas.height / rows) + 42;
-                    ctx.beginPath();
-                    for (let k = 0; k < 5; k++) {
-                        const a = (k * Math.PI * 2) / 5 - Math.PI / 2;
-                        const px = cx + Math.cos(a) * 20;
-                        const py = cy + Math.sin(a) * 20;
-                        if (k === 0) ctx.moveTo(px, py);
-                        else ctx.lineTo(px, py);
-                    }
-                    ctx.closePath();
-                    ctx.fill();
-                }
-            }
-            return new THREE.CanvasTexture(canvas);
-        }
-
         function createLedBannerTexture() {
             const canvas = document.createElement('canvas');
             canvas.width = 1024;
@@ -1270,11 +1238,7 @@
             const group = new THREE.Group();
             group.position.set(xPos, 0, 0);
 
-            const postMat = new THREE.MeshStandardMaterial({
-                color: 0xffffff,
-                roughness: 0.25,
-                metalness: 0.4
-            });
+            const postMat = pbrMat('paint', { color: 0xffffff });
 
             const r = 0.09;
             const h = PITCH.GOAL_H;
@@ -1427,6 +1391,7 @@
             uCheer: { value: new Float32Array([0, 0]) },   // [כחולים, אדומים]
             uFlash: { value: 0 },
             fans: [], seats: [], grass: null, trail: null, confetti: null,
+            uTurfOn: { value: 1 }, pbrOn: true, env: null, hemi: null,
             sun: null, lastPhase: '', lastCeleb: false, fireworkTimer: 0
         };
 
@@ -1545,7 +1510,8 @@
 
         function buildStands(rand) {
             const spots = bowlSpots(rand);
-            const lambert = new THREE.MeshLambertMaterial();
+            const concrete = pbrMat('concrete');
+            const plastic = pbrMat('plastic');
             const seatGeo = mergeParts([
                 { geo: box(0.6, 0.08, 0.42, 0, 0.24, 0.05) },
                 { geo: box(0.6, 0.42, 0.07, 0, 0.45, -0.2) }
@@ -1567,7 +1533,7 @@
 
             for (let side = 0; side < 4; side++) {
                 const mine = spots.filter(s => s.side === side);
-                instanced(new THREE.BoxGeometry(1, 1, 1), lambert, mine, (s, o) => {
+                instanced(new THREE.BoxGeometry(1, 1, 1), concrete, mine, (s, o) => {
                     o.position.set(s.x, s.y / 2, s.z);
                     o.rotation.y = s.turn;
                     o.scale.set(s.pitch * 1.12, s.y, BOWL.rowDepth * 1.04);
@@ -1575,7 +1541,7 @@
                 });
 
                 const seats = mine.filter(s => !s.aisle);
-                stadium.seats.push(instanced(seatGeo, lambert, seats, (s, o) => {
+                stadium.seats.push(instanced(seatGeo, plastic, seats, (s, o) => {
                     o.position.set(s.x, s.y, s.z);
                     o.rotation.y = s.turn;
                     return Math.abs(s.x) < 5 ? 0xe2e8f0 : s.x > 0 ? 0x1e40af : 0x991b1b;
@@ -1746,7 +1712,7 @@
 
         function buildFloodlights() {
             const towers = [[-38, -31], [38, -31], [-38, 38], [38, 38]].map(([x, z]) => ({ x, z, turn: Math.atan2(-x, -z) }));
-            const metal = new THREE.MeshLambertMaterial();
+            const metal = pbrMat('steel');
             instanced(new THREE.CylinderGeometry(0.3, 0.55, 19, 8).translate(0, 9.5, 0), metal, towers, (t, o) => {
                 o.position.set(t.x, 0, t.z);
                 return 0x64748b;
@@ -2048,6 +2014,7 @@
             stadium.seats.forEach(m => { m.visible = L.seats > 0; });
             stadium.grass.mesh.geometry.instanceCount = L.grass;
             renderer.setPixelRatio(Math.min(window.devicePixelRatio, L.ratio));
+            if (stadium.pbrOn !== level > 0 || !scene.environment === level > 0) setPbr(level > 0);
             const shadow = stadium.sun.shadow;
             if (shadow.mapSize.width !== L.shadow) {
                 shadow.mapSize.set(L.shadow, L.shadow);
@@ -2102,6 +2069,271 @@
             }
         }
 
+        // ==========================================
+        // PBR Textures: חומרים שמגיבים לאור כמו במציאות
+        // לכל חומר יש כמה "תמונות" שהקוד מצייר לבד (בלי להוריד כלום):
+        //   map          = הצבע
+        //   normalMap    = הבליטות: תפרים, סיבים, חריצים. המשטח נשאר חלק, רק האור נשבר אחרת
+        //   roughnessMap = איפה מבריק ואיפה מט
+        // ועוד שני מספרים: metal (כמה זה מתכת), ו-environment (מה משתקף: שמיים וזרקורים).
+        // ==========================================
+
+        // 🎛️ המספרים שכיף לשנות: bump = כמה בולט, rough = 0 מבריק עד 1 מט, metal = 0 עד 1
+        const PBR_LOOK = {
+            grass:    { bump: 1.0, rough: 0.80, metal: 0 },
+            ball:     { bump: 1.0, rough: 0.34, metal: 0 },
+            fabric:   { bump: 0.7, rough: 0.78, metal: 0 },
+            leather:  { bump: 0.6, rough: 0.30, metal: 0.05 },
+            skin:     { bump: 0.25, rough: 0.55, metal: 0 },
+            hair:     { bump: 0.9, rough: 0.50, metal: 0 },
+            paint:    { bump: 0.3, rough: 0.26, metal: 0.25 },   // עמודי השער
+            steel:    { bump: 0.5, rough: 0.42, metal: 0.75 },   // מגדלי התאורה
+            concrete: { bump: 0.9, rough: 0.88, metal: 0 },
+            plastic:  { bump: 0, rough: 0.38, metal: 0 }         // הכיסאות
+        };
+        const PBR_MAPS = {};
+        const PBR_REFLECT = 0.75;       // כמה חזקה ההשתקפות של השמיים והזרקורים
+
+        // רעש חלק שחוזר על עצמו בקצוות, כדי שלא יראו תפר בין אריח לאריח
+        function tileNoise(seed) {
+            const rand = seededRandom(seed);
+            const table = Float32Array.from({ length: 4096 }, rand);
+            const at = (x, y, fx, fy) => table[(((x % fx) + fx) % fx * 73 + ((y % fy) + fy) % fy * 1031) & 4095];
+            const ease = (t) => t * t * (3 - 2 * t);
+            return (u, v, fx, fy = fx) => {
+                const x = u * fx, y = v * fy, ix = Math.floor(x), iy = Math.floor(y);
+                const a = ease(x - ix), b = ease(y - iy);
+                const top = at(ix, iy, fx, fy) * (1 - a) + at(ix + 1, iy, fx, fy) * a;
+                const low = at(ix, iy + 1, fx, fy) * (1 - a) + at(ix + 1, iy + 1, fx, fy) * a;
+                return top * (1 - b) + low * b;
+            };
+        }
+
+        // מקבל פונקציית גובה, ומחזיר את התמונות. רוב העבודה: להפוך הפרשי גובה לכיוון של המשטח
+        // rough ו-color מקבלות (גובה, u, v). packed = הגובה נשמר בערוץ הכחול במקום תמונה נוספת
+        function bakeMaps(w, h, height, { strength = 2, rough = null, color = null, packed = false } = {}) {
+            const H = new Float32Array(w * h);
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) H[y * w + x] = height(x / w, y / h);
+            const paint = (pixel) => {
+                const c = document.createElement('canvas');
+                c.width = w;
+                c.height = h;
+                const ctx = c.getContext('2d');
+                const img = ctx.createImageData(w, h);
+                for (let y = 0; y < h; y++) {
+                    for (let x = 0; x < w; x++) {
+                        const i = (y * w + x) * 4;
+                        pixel(x, y, H[y * w + x], img.data, i);
+                        img.data[i + 3] = 255;
+                    }
+                }
+                ctx.putImageData(img, 0, 0);
+                const tex = new THREE.CanvasTexture(c);
+                tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+                tex.anisotropy = 4;
+                return tex;
+            };
+            const maps = {
+                normalMap: paint((x, y, here, d, i) => {
+                    const row = y * w, up = ((y + h - 1) % h) * w, down = ((y + 1) % h) * w;
+                    let nx = (H[row + (x + w - 1) % w] - H[row + (x + 1) % w]) * strength;
+                    let ny = (H[down + x] - H[up + x]) * strength;
+                    const len = Math.hypot(nx, ny, 1);
+                    d[i] = (nx / len * 0.5 + 0.5) * 255;
+                    d[i + 1] = (ny / len * 0.5 + 0.5) * 255;
+                    d[i + 2] = packed ? here * 255 : (1 / len * 0.5 + 0.5) * 255;
+                })
+            };
+            if (rough) maps.roughnessMap = paint((x, y, here, d, i) => { d[i] = d[i + 1] = d[i + 2] = rough(here, x / w, y / h) * 255; });
+            if (color) maps.map = paint((x, y, here, d, i) => {
+                const c = color(here, x / w, y / h);
+                d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+            });
+            return maps;
+        }
+
+        // כדור אמיתי: 12 מחומשים ו-20 משושים. כל נקודה שייכת ללוח שהכיוון שלו הכי קרוב
+        function bakeBall(noise) {
+            const g = (1 + Math.sqrt(5)) / 2;
+            const corners = [];
+            [-1, 1].forEach(a => [-g, g].forEach(b => corners.push([0, a, b], [a, b, 0], [b, 0, a])));
+            const unit = (p, dist, dark) => {
+                const l = Math.hypot(...p) * dist;
+                return { x: p[0] / l, y: p[1] / l, z: p[2] / l, dark };
+            };
+            const panels = corners.map(p => unit(p, 0.9393, true));
+            const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 2.1;
+            for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) for (let k = j + 1; k < 12; k++) {
+                const [a, b, c] = [corners[i], corners[j], corners[k]];
+                if (near(a, b) && near(b, c) && near(a, c)) panels.push(unit([0, 1, 2].map(n => a[n] + b[n] + c[n]), 0.9150, false));
+            }
+            const W = 1024, H = 512;
+            const dark = new Uint8Array(W * H);
+            return bakeMaps(W, H, (u, v) => {
+                const st = Math.sin(v * Math.PI), y = Math.cos(v * Math.PI);
+                const x = -Math.cos(u * Math.PI * 2) * st, z = Math.sin(u * Math.PI * 2) * st;
+                let best = -9, second = -9, who = null;
+                for (const p of panels) {
+                    const s = p.x * x + p.y * y + p.z * z;
+                    if (s > best) { second = best; best = s; who = p; } else if (s > second) second = s;
+                }
+                if (who.dark) dark[Math.round(v * H) * W + Math.round(u * W)] = 1;
+                const seam = Math.min(1, (best - second) / 0.035);          // 0 = בדיוק על התפר
+                return Math.sqrt(seam) * 0.9 + noise(u, v, 256, 128) * 0.1;
+            }, {
+                strength: 2.6,
+                rough: (here) => (here < 0.45 ? 1 : 0.72 + (1 - here) * 0.4),
+                color: (here, u, v) => {
+                    const seam = Math.min(1, Math.max(0, (here - 0.2) / 0.35));
+                    const base = dark[Math.round(v * H) * W + Math.round(u * W)] ? [24, 28, 38] : [248, 250, 252];
+                    return base.map(c => c * (0.35 + 0.65 * seam));
+                }
+            });
+        }
+
+        function buildPbrMaps() {
+            const noise = tileNoise(STADIUM.seed + 1);
+            const TAU = Math.PI * 2;
+            const relief = (here) => 0.9 - here * 0.25;          // בליטות נשחקות ומבריקות, שקעים מט
+
+            PBR_MAPS.ball = bakeBall(noise);
+            // סריג: שורות של לולאות בצורת V
+            PBR_MAPS.fabric = bakeMaps(512, 512, (u, v) => {
+                const bend = Math.abs(((v * 40) % 1) * 2 - 1);
+                return 0.45 + 0.35 * Math.cos(TAU * (u * 36 + bend * 0.45)) + 0.2 * noise(u, v, 128);
+            }, { strength: 1.5, rough: relief });
+            PBR_MAPS.leather = bakeMaps(256, 256, (u, v) =>
+                Math.abs(noise(u, v, 28) - 0.5) * 1.3 + noise(u, v, 64) * 0.35, { strength: 2.2, rough: relief });
+            PBR_MAPS.skin = bakeMaps(256, 256, (u, v) => noise(u, v, 90) * 0.6 + noise(u, v, 24) * 0.4, { strength: 1.6, rough: relief });
+            PBR_MAPS.hair = bakeMaps(256, 256, (u, v) => noise(u, v, 96, 5) * 0.7 + noise(u, v, 40, 3) * 0.3, { strength: 2.4, rough: relief });
+            PBR_MAPS.paint = bakeMaps(256, 256, (u, v) => {
+                const scratch = noise(u, v, 6, 120) > 0.93 ? 0.4 : 0;
+                return 0.7 - scratch + noise(u, v, 60) * 0.2;
+            }, { strength: 1.2, rough: (here) => (here < 0.5 ? 1 : 0.78) });
+            PBR_MAPS.steel = bakeMaps(256, 256, (u, v) => noise(u, v, 128, 4) * 0.6 + noise(u, v, 12) * 0.4, { strength: 1.4, rough: relief });
+            PBR_MAPS.concrete = bakeMaps(512, 512, (u, v) => {
+                const hole = Math.max(0, noise(u, v, 70) - 0.8) * 3;
+                return noise(u, v, 6) * 0.3 + noise(u, v, 24) * 0.25 + noise(u, v, 128) * 0.35 - hole * 0.6 + 0.1;
+            }, {
+                strength: 2.2, rough: relief,
+                color: (here, u, v) => { const c = 175 + 75 * (here * 0.6 + noise(u, v, 5) * 0.4); return [c, c, c * 0.98]; }
+            });
+            // דשא מלמעלה: סיבים קצרים בזוויות שונות. הגובה בערוץ הכחול
+            PBR_MAPS.grass = bakeMaps(512, 512, (u, v) => {
+                const a = noise(u, v, 128, 26), b = noise(u, v, 30, 118), c = noise(u, v, 90);
+                return Math.max(a, b * 0.95) * 0.7 + c * 0.3;
+            }, { strength: 2.4, packed: true });
+            PBR_MAPS.grass.normalMap.anisotropy = 8;
+        }
+
+        // חומר חדש לפי שם. המרקמים משותפים לכולם, ולכן עוד שחקן לא עולה עוד זיכרון
+        function pbrMat(kind, extra = {}) {
+            const mat = new THREE.MeshStandardMaterial(extra);
+            mat.userData.pbr = kind;
+            if (PBR_MAPS[kind] && PBR_MAPS[kind].map && !mat.map) mat.map = PBR_MAPS[kind].map;
+            return setPbrMaps(mat);
+        }
+
+        function setPbrMaps(mat) {
+            const kind = mat.userData.pbr, look = PBR_LOOK[kind], maps = stadium.pbrOn && PBR_MAPS[kind];
+            mat.normalMap = maps ? maps.normalMap : null;
+            mat.roughnessMap = maps ? maps.roughnessMap : null;
+            mat.normalScale.set(look.bump, look.bump);
+            mat.roughness = maps ? look.rough / 0.8 : look.rough;       // המרקמים מצוירים סביב 0.8
+            mat.metalness = look.metal;
+            mat.envMapIntensity = PBR_REFLECT;
+            mat.needsUpdate = true;
+            return mat;
+        }
+
+        // המגרש: ציור הקווים נשאר, ועליו מרקם דשא צפוף. פסי הכיסוח נוטים לכיוונים הפוכים,
+        // ולכן הם מתבהרים ומתכהים כשהמצלמה זזה, כמו במגרש אמיתי
+        function pitchMaterial(pitchTex, halfW, halfD) {
+            const mat = new THREE.MeshStandardMaterial({ map: pitchTex, roughness: PBR_LOOK.grass.rough, metalness: 0, envMapIntensity: PBR_REFLECT * 0.5 });
+            mat.onBeforeCompile = (shader) => {
+                shader.uniforms.uTurf = { value: PBR_MAPS.grass.normalMap };
+                shader.uniforms.uTurfOn = stadium.uTurfOn;
+                shader.uniforms.uMeters = { value: new THREE.Vector2(halfW * 2, halfD * 2) };
+                shader.fragmentShader = 'uniform sampler2D uTurf; uniform float uTurfOn; uniform vec2 uMeters;\n' +
+                    shader.fragmentShader.replace('#include <normal_fragment_maps>', `
+                    if (uTurfOn > 0.5) {
+                        vec3 fine = texture2D(uTurf, vUv * uMeters / 2.6).xyz;
+                        vec3 wide = texture2D(uTurf, vUv.yx * uMeters.yx / 9.7 + 0.37).xyz;
+                        vec2 slope = ((fine.xy - 0.5) * 1.1 + (wide.xy - 0.5) * 0.7) * ${PBR_LOOK.grass.bump.toFixed(2)};
+                        slope.x += (mod(floor(vUv.x * 14.0), 2.0) * 2.0 - 1.0) * 0.09;
+                        normal = normalize((viewMatrix * vec4(slope.x, 1.0, -slope.y, 0.0)).xyz);
+                        float tip = fine.z * 0.65 + wide.z * 0.35;
+                        float line = smoothstep(0.35, 0.7, diffuseColor.b);
+                        diffuseColor.rgb *= mix(0.62 + tip * 0.72, 0.9 + tip * 0.14, line);
+                        roughnessFactor = clamp(roughnessFactor * (1.25 - tip * 0.5), 0.3, 1.0);
+                    }`);
+            };
+            return mat;
+        }
+
+        // מה שמשתקף בחומרים: שמי לילה, דשא מלמטה וארבעה זרקורים חזקים
+        function buildEnvironment() {
+            const env = new THREE.Scene();
+            const c = document.createElement('canvas');
+            c.width = 4;
+            c.height = 128;
+            const ctx = c.getContext('2d');
+            const g = ctx.createLinearGradient(0, 0, 0, 128);
+            [[0, '#1c2747'], [0.4, '#46578a'], [0.5, '#8f8aa8'], [0.54, '#3f5a42'], [1, '#34463a']].forEach(([k, v]) => g.addColorStop(k, v));
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 4, 128);
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.BackSide }));
+            env.add(dome);
+            const lampMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+            lampMat.color.setScalar(14);
+            [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([x, z]) => {
+                const lamp = new THREE.Mesh(new THREE.PlaneGeometry(9, 5), lampMat);
+                lamp.position.set(x * 26, 19, z * 24);
+                lamp.lookAt(0, 0, 0);
+                env.add(lamp);
+            });
+            const pmrem = new THREE.PMREMGenerator(renderer);
+            stadium.env = pmrem.fromScene(env, 0.02).texture;
+            pmrem.dispose();
+            env.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
+        }
+
+        // ברמת הגרפיקה החסכונית מכבים את המרקמים, וחוזרים לצבעים פשוטים
+        function setPbr(on) {
+            stadium.pbrOn = on;
+            stadium.uTurfOn.value = on ? 1 : 0;
+            scene.environment = on ? stadium.env : null;
+            stadium.hemi.intensity = on ? 0.5 : 0.72;       // ההשתקפות מוסיפה אור, אז מחלישים את התאורה הכללית
+            scene.traverse(o => {
+                if (!o.material || !o.material.isMeshStandardMaterial) return;
+                if (o.material.userData.pbr) setPbrMaps(o.material);
+                else o.material.needsUpdate = true;
+            });
+        }
+
+        // מכין מראש את כל החומרים בזמן שהדף נטען. בלי זה המשחק קופא לשנייה כשעולים למגרש
+        function warmUpGraphics() {
+            const visual = createArticulatedPlayer(0xffffff, '#ffffff', 0xffffff, 0xffffff, '1');
+            const hidden = [stadium.grass.mesh, landingRingMesh, landingDotMesh, volleyHaloMesh];
+            const before = hidden.map(m => m.visible);
+            hidden.forEach(m => { m.visible = true; });
+            stadium.confetti.count = 1;
+            camera.lookAt(0, 0, 0);
+            renderer.render(scene, camera);
+            stadium.confetti.count = 0;
+            hidden.forEach((m, i) => { m.visible = before[i]; });
+            removePlayer(visual);
+        }
+
+        // מוציא שחקן מהסצנה ומפנה את החולצה שלו מהזיכרון. שאר המרקמים משותפים ונשארים
+        function removePlayer(visual) {
+            scene.remove(visual.root);
+            visual.root.traverse(o => {
+                const m = o.material;
+                if (m && m.userData.pbr === 'fabric' && m.map) m.map.dispose();
+            });
+        }
+
         function initThreeScene() {
             const container = document.getElementById('canvas-wrapper');
 
@@ -2120,8 +2352,11 @@
             container.appendChild(renderer.domElement);
 
             // תאורת אצטדיון וזרקורים
-            const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x14532d, 0.72);
+            const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x46483c, 0.72);
             scene.add(hemiLight);
+            stadium.hemi = hemiLight;
+            buildPbrMaps();
+            buildEnvironment();
 
             const sunLight = new THREE.DirectionalLight(0xffffff, 0.95);
             sunLight.position.set(16, 32, 20);
@@ -2145,11 +2380,7 @@
             // משטח המגרש הירוק
             const pitchTex = createPitchTexture();
             const pitchGeo = new THREE.PlaneGeometry((PITCH.HALF_W + 2.2) * 2, (PITCH.HALF_D + 1.8) * 2);
-            const pitchMat = new THREE.MeshStandardMaterial({
-                map: pitchTex,
-                roughness: 0.85,
-                metalness: 0.05
-            });
+            const pitchMat = pitchMaterial(pitchTex, PITCH.HALF_W + 2.2, PITCH.HALF_D + 1.8);
             const pitchMesh = new THREE.Mesh(pitchGeo, pitchMat);
             pitchMesh.rotation.x = -Math.PI / 2;
             pitchMesh.receiveShadow = true;
@@ -2204,12 +2435,8 @@
             rightGoalNet = createGoalStructure(PITCH.HALF_W, 1);
 
             // יצירת הכדור התלת-ממדי, הצל, טבעת הנחיתה והילת היעף
-            const ballGeo = new THREE.SphereGeometry(PITCH.BALL_R, 24, 24);
-            const ballMat = new THREE.MeshStandardMaterial({
-                map: createBallTexture(),
-                roughness: 0.35,
-                metalness: 0.1
-            });
+            const ballGeo = new THREE.SphereGeometry(PITCH.BALL_R, 32, 24);
+            const ballMat = pbrMat('ball');
             ballMesh = new THREE.Mesh(ballGeo, ballMat);
             ballMesh.castShadow = true;
             scene.add(ballMesh);
@@ -2248,9 +2475,10 @@
         // ==========================================
         function createJerseyTexture(jerseyCss, shirtNum) {
             const canvas = document.createElement('canvas');
-            canvas.width = 256;
-            canvas.height = 256;
+            canvas.width = 512;
+            canvas.height = 512;
             const ctx = canvas.getContext('2d');
+            ctx.scale(2, 2);
 
             ctx.fillStyle = jerseyCss;
             ctx.fillRect(0, 0, 256, 256);
@@ -2303,15 +2531,12 @@
             bodyPivot.position.y = 1.08;
             root.add(bodyPivot);
 
-            const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.65 });
-            const jerseyMat = new THREE.MeshStandardMaterial({
-                map: createJerseyTexture(jerseyCss, shirtNum),
-                roughness: 0.55
-            });
-            const shortsMat = new THREE.MeshStandardMaterial({ color: shortsHexNum, roughness: 0.6 });
-            const sockMat = new THREE.MeshStandardMaterial({ color: jerseyHexNum, roughness: 0.65 });
-            const bootMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.35 });
-            const gloveMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
+            const skinMat = pbrMat('skin', { color: 0xf3b98c });
+            const jerseyMat = pbrMat('fabric', { map: createJerseyTexture(jerseyCss, shirtNum) });
+            const shortsMat = pbrMat('fabric', { color: shortsHexNum });
+            const sockMat = pbrMat('fabric', { color: jerseyHexNum });
+            const bootMat = pbrMat('leather', { color: 0x111827 });
+            const gloveMat = pbrMat('leather', { color: 0xfacc15 });
 
             // פלג גוף עליון ומכנסיים (פונה קדימה לכיוון +X מקומי)
             const torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.66, 0.52), jerseyMat);
@@ -2335,7 +2560,7 @@
 
             const hair = new THREE.Mesh(
                 new THREE.SphereGeometry(0.22, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
-                new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.8 })
+                pbrMat('hair', { color: 0x1f2937 })
             );
             hair.rotation.z = 0.2;
             headGroup.add(hair);
@@ -4912,10 +5137,10 @@
             sound.init();
             sound.playWhistle(false);
 
-            if (player1) scene.remove(player1.visual.root);
-            if (player2) scene.remove(player2.visual.root);
-            if (gkBlue) scene.remove(gkBlue.visual.root);
-            if (gkRed) scene.remove(gkRed.visual.root);
+            if (player1) removePlayer(player1.visual);
+            if (player2) removePlayer(player2.visual);
+            if (gkBlue) removePlayer(gkBlue.visual);
+            if (gkRed) removePlayer(gkRed.visual);
 
             stopCelebration();
             stopReplay();
@@ -5303,6 +5528,7 @@
                 return;
             }
             initThreeScene();
+            warmUpGraphics();
             bindUI();
             requestAnimationFrame(animate);
         };
