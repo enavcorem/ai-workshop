@@ -633,6 +633,7 @@
             .skill-name { font-size: 0.52rem; }
             #announcer-title { font-size: 2.8rem; }
             .scoreboard-pill { padding: 6px 14px; gap: 10px; }
+            #btn-gfx { display: none; }     /* במסך צר אין מקום, ומצב אוטו בוחר לבד */
         }
     </style>
 </head>
@@ -645,6 +646,7 @@
     <header id="hud-top">
         <div class="hud-actions">
             <button id="btn-camera" class="hud-btn" title="החלף זווית מצלמה (מקש V)">🎥 מצלמת שידור</button>
+            <button id="btn-gfx" class="hud-btn" title="רמת הגרפיקה: אם המשחק נתקע, בוחרים חסכונית">✨ אוטו</button>
             <button id="btn-mute" class="hud-btn" title="השתק / הפעל שמע">🔊</button>
         </div>
 
@@ -969,7 +971,6 @@
         let leftGoalNet = null, rightGoalNet = null;
         let ledTexture = null, ledOffset = 0;
         const cornerFlags = [];
-        const spectators = [];
         const particles3D = [];
 
         // ==========================================
@@ -1122,22 +1123,39 @@
         // ==========================================
         function createPitchTexture() {
             const canvas = document.createElement('canvas');
-            canvas.width = 1024;
-            canvas.height = 640;
+            canvas.width = 2048;
+            canvas.height = 1280;
             const ctx = canvas.getContext('2d');
+            ctx.scale(2, 2);        // מציירים במידות 1024 על 640, בחדות כפולה
+            const W = 1024, H = 640;
 
             // פסי דשא קצוץ
             const stripes = 14;
-            const stripeW = canvas.width / stripes;
+            const stripeW = W / stripes;
             for (let i = 0; i < stripes; i++) {
                 ctx.fillStyle = i % 2 === 0 ? '#1b7a37' : '#218c41';
-                ctx.fillRect(i * stripeW, 0, stripeW, canvas.height);
+                ctx.fillRect(i * stripeW, 0, stripeW, H);
             }
 
-            // טקסטורת דשא עדינה
-            ctx.fillStyle = 'rgba(255,255,255,0.025)';
-            for (let i = 0; i < 3500; i++) {
-                ctx.fillRect(Math.random() * canvas.width, Math.random() * canvas.height, 2, 2);
+            // כיסוח לרוחב: פסים עדינים בכיוון השני
+            for (let i = 0; i < 9; i += 2) {
+                ctx.fillStyle = 'rgba(255,255,255,0.035)';
+                ctx.fillRect(0, i * H / 9, W, H / 9);
+            }
+
+            // כתמים רכים ונקודות דשא
+            for (let i = 0; i < 90; i++) {
+                const x = Math.random() * W, y = Math.random() * H, r = 25 + Math.random() * 60;
+                const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+                const rgb = i % 2 ? '190,230,90' : '0,45,15';
+                g.addColorStop(0, `rgba(${rgb},0.09)`);
+                g.addColorStop(1, `rgba(${rgb},0)`);
+                ctx.fillStyle = g;
+                ctx.fillRect(x - r, y - r, r * 2, r * 2);
+            }
+            for (let i = 0; i < 16000; i++) {
+                ctx.fillStyle = i % 2 ? 'rgba(220,255,170,0.07)' : 'rgba(0,30,8,0.10)';
+                ctx.fillRect(Math.random() * W, Math.random() * H, 1, 2.5);
             }
 
             // קווי מגרש לבנים
@@ -1145,41 +1163,41 @@
             ctx.lineWidth = 6;
             const padX = 44;
             const padY = 36;
-            const w = canvas.width - padX * 2;
-            const h = canvas.height - padY * 2;
+            const w = W - padX * 2;
+            const h = H - padY * 2;
 
             ctx.strokeRect(padX, padY, w, h);
 
             // קו אמצע ועיגול אמצע
             ctx.beginPath();
-            ctx.moveTo(canvas.width / 2, padY);
-            ctx.lineTo(canvas.width / 2, padY + h);
+            ctx.moveTo(W / 2, padY);
+            ctx.lineTo(W / 2, padY + h);
             ctx.stroke();
 
             ctx.beginPath();
-            ctx.arc(canvas.width / 2, canvas.height / 2, 72, 0, Math.PI * 2);
+            ctx.arc(W / 2, H / 2, 72, 0, Math.PI * 2);
             ctx.stroke();
 
             ctx.fillStyle = '#ffffff';
             ctx.beginPath();
-            ctx.arc(canvas.width / 2, canvas.height / 2, 5, 0, Math.PI * 2);
+            ctx.arc(W / 2, H / 2, 5, 0, Math.PI * 2);
             ctx.fill();
 
             // רחבות שער משני הצדדים
             const boxW = 148;
             const boxH = 310;
-            ctx.strokeRect(padX, (canvas.height - boxH) / 2, boxW, boxH);
-            ctx.strokeRect(canvas.width - padX - boxW, (canvas.height - boxH) / 2, boxW, boxH);
+            ctx.strokeRect(padX, (H - boxH) / 2, boxW, boxH);
+            ctx.strokeRect(W - padX - boxW, (H - boxH) / 2, boxW, boxH);
 
             const smallW = 56;
             const smallH = 160;
-            ctx.strokeRect(padX, (canvas.height - smallH) / 2, smallW, smallH);
-            ctx.strokeRect(canvas.width - padX - smallW, (canvas.height - smallH) / 2, smallW, smallH);
+            ctx.strokeRect(padX, (H - smallH) / 2, smallW, smallH);
+            ctx.strokeRect(W - padX - smallW, (H - smallH) / 2, smallW, smallH);
 
             // נקודות פנדל
             ctx.beginPath();
-            ctx.arc(padX + 102, canvas.height / 2, 4.5, 0, Math.PI * 2);
-            ctx.arc(canvas.width - padX - 102, canvas.height / 2, 4.5, 0, Math.PI * 2);
+            ctx.arc(padX + 102, H / 2, 4.5, 0, Math.PI * 2);
+            ctx.arc(W - padX - 102, H / 2, 4.5, 0, Math.PI * 2);
             ctx.fill();
 
             const tex = new THREE.CanvasTexture(canvas);
@@ -1296,32 +1314,45 @@
             backBar.position.set(depth, h, 0);
             group.add(backBar);
 
+            // הופך משטח לרשת של ריבועים, בלי האלכסונים של wireframe
+            const toGrid = (geo, sx, sy) => {
+                const idx = [];
+                for (let y = 0; y <= sy; y++) {
+                    for (let x = 0; x <= sx; x++) {
+                        const a = y * (sx + 1) + x;
+                        if (x < sx) idx.push(a, a + 1);
+                        if (y < sy) idx.push(a, a + sx + 1);
+                    }
+                }
+                geo.setIndex(idx);
+                return geo;
+            };
+
             // רשת השער האחורית עם ורטקסים דינמיים לרטט בזמן גול
-            const netGeo = new THREE.PlaneGeometry(halfD * 2, h, 16, 10);
+            const netGeo = toGrid(new THREE.PlaneGeometry(halfD * 2, h, 30, 12), 30, 12);
             const basePositions = Float32Array.from(netGeo.attributes.position.array);
-            const netMat = new THREE.MeshBasicMaterial({
+            const netMat = new THREE.LineBasicMaterial({
                 color: 0xe2e8f0,
-                wireframe: true,
                 transparent: true,
                 opacity: 0.55
             });
-            const backNet = new THREE.Mesh(netGeo, netMat);
+            const backNet = new THREE.LineSegments(netGeo, netMat);
             backNet.position.set(depth, h / 2, 0);
             backNet.rotation.y = Math.PI / 2;
             group.add(backNet);
 
             // רשתות צד ועליונה
-            const sideGeo = new THREE.PlaneGeometry(Math.abs(depth), h, 8, 10);
-            const sideNetL = new THREE.Mesh(sideGeo, netMat);
+            const sideGeo = toGrid(new THREE.PlaneGeometry(Math.abs(depth), h, 8, 12), 8, 12);
+            const sideNetL = new THREE.LineSegments(sideGeo, netMat);
             sideNetL.position.set(depth / 2, h / 2, -halfD);
             group.add(sideNetL);
 
-            const sideNetR = new THREE.Mesh(sideGeo, netMat);
+            const sideNetR = new THREE.LineSegments(sideGeo, netMat);
             sideNetR.position.set(depth / 2, h / 2, halfD);
             group.add(sideNetR);
 
-            const topGeo = new THREE.PlaneGeometry(Math.abs(depth), halfD * 2, 8, 16);
-            const topNet = new THREE.Mesh(topGeo, netMat);
+            const topGeo = toGrid(new THREE.PlaneGeometry(Math.abs(depth), halfD * 2, 8, 30), 8, 30);
+            const topNet = new THREE.LineSegments(topGeo, netMat);
             topNet.rotation.x = Math.PI / 2;
             topNet.position.set(depth / 2, h, 0);
             group.add(topNet);
@@ -1363,12 +1394,720 @@
             });
         }
 
+        // ==========================================
+        // האצטדיון: Procedural instancing
+        // Procedural  = הקוד מחשב לבד איפה כל דבר עומד, לפי כללים ומספר התחלה (seed).
+        // Instancing  = מודל אחד נשלח לכרטיס המסך פעם אחת, ומצויר אלפי פעמים במכה אחת.
+        // הכול כאן קישוט בלבד: לא נוגע בפיזיקה, ולא נשלח לחבר במשחק ברשת.
+        // ==========================================
+
+        // 🎛️ המספרים שכיף לשנות:
+        const STADIUM = {
+            seed: 2027,          // מספר אחר = אצטדיון אחר (קהל, עיר ועצים)
+            rows: 10,            // כמה שורות ביציע
+            seatGap: 0.86,       // מרחק בין כיסא לכיסא
+            crowd: 0.9,          // כמה מהכיסאות מלאים (0 עד 1)
+            buildings: 170,      // בניינים בעיר שמסביב
+            trees: 240,          // עצים
+            flags: 34,           // דגלים על שפת היציע
+            confetti: 420        // פיסות קונפטי אחרי גול
+        };
+
+        // כמה מציירים בכל רמת גרפיקה. במצב "אוטו" המשחק יורד רמה לבד כשהמחשב מתקשה
+        const GFX_LEVELS = [
+            { name: 'חסכונית', fans: 0.35, seats: 0, grass: 0, ratio: 1, shadow: 1024 },
+            { name: 'בינונית', fans: 0.65, seats: 1, grass: 9000, ratio: 1.25, shadow: 1024 },
+            { name: 'גבוהה', fans: 1, seats: 1, grass: 30000, ratio: 2, shadow: 2048 }
+        ];
+        const GFX_KEY = 'magnivim_gfx';
+        const gfx = { choice: 'auto', level: 2, frames: 0, time: 0, warmup: 40, before: 0, done: false };
+
+        const stadium = {
+            uTime: { value: 0 },
+            uCheer: { value: new Float32Array([0, 0]) },   // [כחולים, אדומים]
+            uFlash: { value: 0 },
+            fans: [], seats: [], grass: null, trail: null, confetti: null,
+            sun: null, lastPhase: '', lastCeleb: false, fireworkTimer: 0
+        };
+
+        // מספרים אקראיים שחוזרים על עצמם: אותו seed נותן אותו אצטדיון בשני המחשבים
+        function seededRandom(seed) {
+            let a = seed >>> 0;
+            return () => {
+                a = (a + 0x6d2b79f5) >>> 0;
+                let t = Math.imul(a ^ (a >>> 15), 1 | a);
+                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        // מחבר כמה צורות למודל אחד. לכל חלק יש צבע ומספר חלק (aPart), כדי שה-shader יזיז רק אותו
+        function mergeParts(parts) {
+            const pos = [], nor = [], col = [], part = [];
+            const c = new THREE.Color();
+            parts.forEach(({ geo, color = 0xffffff, id = 0 }) => {
+                const g = geo.index ? geo.toNonIndexed() : geo;
+                c.set(color);
+                pos.push(...g.attributes.position.array);
+                nor.push(...g.attributes.normal.array);
+                for (let i = 0; i < g.attributes.position.count; i++) {
+                    col.push(c.r, c.g, c.b);
+                    part.push(id);
+                }
+            });
+            const out = new THREE.BufferGeometry();
+            out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+            out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+            out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+            out.setAttribute('aPart', new THREE.Float32BufferAttribute(part, 1));
+            return out;
+        }
+
+        // הלב של השיטה: מודל אחד + רשימת מקומות = InstancedMesh אחד
+        // place(item, dummy) מציב את dummy, ומחזיר צבע (או כלום)
+        const dummy = new THREE.Object3D();
+        const tint = new THREE.Color();
+        function instanced(geo, mat, items, place) {
+            const mesh = new THREE.InstancedMesh(geo.clone(), mat, items.length);
+            const box = new THREE.Box3();
+            items.forEach((item, i) => {
+                dummy.position.set(0, 0, 0);
+                dummy.rotation.set(0, 0, 0);
+                dummy.scale.set(1, 1, 1);
+                const color = place(item, dummy, i);
+                dummy.updateMatrix();
+                mesh.setMatrixAt(i, dummy.matrix);
+                box.expandByPoint(dummy.position);
+                if (color !== undefined) mesh.setColorAt(i, tint.set(color));
+            });
+            // כדור שמקיף את כל העותקים, כדי שיציע שמחוץ למסך לא יצויר בכלל
+            mesh.geometry.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+            mesh.geometry.boundingSphere.radius += 12;
+            scene.add(mesh);
+            return mesh;
+        }
+
+        function instanceAttr(mesh, name, size, items, read) {
+            const data = new Float32Array(items.length * size);
+            items.forEach((item, i) => data.set(read(item), i * size));
+            mesh.geometry.setAttribute(name, new THREE.InstancedBufferAttribute(data, size));
+        }
+
+        // ---------- היציע: מלבן עם פינות עגולות שמתרחב בכל שורה ----------
+        const BOWL = { halfW: 28, halfD: 21.55, centerZ: 3.45, corner: 5, rowDepth: 0.95, rowRise: 0.62, firstY: 1.0 };
+
+        function bowlSpots(rand) {
+            const spots = [];
+            const w = BOWL.halfW - BOWL.corner;
+            const d = BOWL.halfD - BOWL.corner;
+            const HALF_PI = Math.PI / 2;
+            // ארבעה צדדים, ואחרי כל צד פינה. הזווית היא הכיוון החוצה מהמגרש
+            const sides = [
+                { a: -HALF_PI, from: [-w, -BOWL.halfD], to: [w, -BOWL.halfD], arc: [w, -d] },
+                { a: 0, from: [BOWL.halfW, -d], to: [BOWL.halfW, d], arc: [w, d] },
+                { a: HALF_PI, from: [w, BOWL.halfD], to: [-w, BOWL.halfD], arc: [-w, d] },
+                { a: Math.PI, from: [-BOWL.halfW, d], to: [-BOWL.halfW, -d], arc: [-w, -d] }
+            ];
+            for (let row = 0; row < STADIUM.rows; row++) {
+                const out = row * BOWL.rowDepth + 0.5;
+                const y = BOWL.firstY + row * BOWL.rowRise;
+                const add = (x, z, a, side, i, n, pitch) => spots.push({
+                    x, y, z: z + BOWL.centerZ, a, side, row, pitch,
+                    aisle: n > 20 && i % 13 === 6,
+                    turn: Math.atan2(-Math.cos(a), -Math.sin(a)),
+                    arc: Math.atan2(z, x) / (Math.PI * 2) + 0.5,
+                    order: rand()
+                });
+                sides.forEach((s, side) => {
+                    const len = Math.hypot(s.to[0] - s.from[0], s.to[1] - s.from[1]);
+                    const n = Math.floor(len / STADIUM.seatGap);
+                    for (let i = 0; i < n; i++) {
+                        const k = (i + 0.5) / n;
+                        add(s.from[0] + (s.to[0] - s.from[0]) * k + Math.cos(s.a) * out,
+                            s.from[1] + (s.to[1] - s.from[1]) * k + Math.sin(s.a) * out, s.a, side, i, n, len / n);
+                    }
+                    const r = BOWL.corner + out;
+                    const m = Math.max(4, Math.floor(r * HALF_PI / STADIUM.seatGap));
+                    for (let i = 0; i < m; i++) {
+                        const a = s.a + HALF_PI * (i + 0.5) / m;
+                        add(s.arc[0] + Math.cos(a) * r, s.arc[1] + Math.sin(a) * r, a, side, i, 0, r * HALF_PI / m);
+                    }
+                });
+            }
+            // סדר מעורבב: כשמציירים פחות אוהדים, הם מתדללים באופן אחיד
+            return spots.sort((p, q) => p.order - q.order);
+        }
+
+        // הכחולים שומרים על השער הימני והאדומים על השמאלי, והאוהדים יושבים בהתאם. באמצע מעורבב
+        const teamAt = (x, rand) => (rand() < 0.5 + x / 22 ? 1 : -1);
+
+        const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+
+        function buildStands(rand) {
+            const spots = bowlSpots(rand);
+            const lambert = new THREE.MeshLambertMaterial();
+            const seatGeo = mergeParts([
+                { geo: box(0.6, 0.08, 0.42, 0, 0.24, 0.05) },
+                { geo: box(0.6, 0.42, 0.07, 0, 0.45, -0.2) }
+            ]);
+            const fanGeo = mergeParts([
+                { geo: box(0.44, 0.56, 0.3, 0, 0.42, 0), id: 0 },
+                { geo: box(0.11, 0.44, 0.12, -0.29, 0.86, 0), id: 1 },
+                { geo: box(0.11, 0.44, 0.12, 0.29, 0.86, 0), id: 1 },
+                { geo: new THREE.IcosahedronGeometry(0.18, 0).translate(0, 0.87, 0), id: 2 },
+                { geo: box(0.3, 0.12, 0.3, 0, 1.01, -0.02), id: 3 }
+            ]);
+            const fanMat = crowdMaterial();
+            const SHIRTS = {
+                1: ['#2563eb', '#3b82f6', '#1d4ed8', '#60a5fa', '#f8fafc'],
+                '-1': ['#dc2626', '#ef4444', '#b91c1c', '#f87171', '#fde68a']
+            };
+            const SKINS = ['#f7d7b5', '#f1c27d', '#e0ac69', '#c68642', '#8d5524'];
+            const pick = (list) => list[Math.floor(rand() * list.length)];
+
+            for (let side = 0; side < 4; side++) {
+                const mine = spots.filter(s => s.side === side);
+                instanced(new THREE.BoxGeometry(1, 1, 1), lambert, mine, (s, o) => {
+                    o.position.set(s.x, s.y / 2, s.z);
+                    o.rotation.y = s.turn;
+                    o.scale.set(s.pitch * 1.12, s.y, BOWL.rowDepth * 1.04);
+                    return s.aisle ? 0x94a3b8 : s.row % 2 ? 0x334155 : 0x3b4a61;
+                });
+
+                const seats = mine.filter(s => !s.aisle);
+                stadium.seats.push(instanced(seatGeo, lambert, seats, (s, o) => {
+                    o.position.set(s.x, s.y, s.z);
+                    o.rotation.y = s.turn;
+                    return Math.abs(s.x) < 5 ? 0xe2e8f0 : s.x > 0 ? 0x1e40af : 0x991b1b;
+                }));
+
+                const fans = seats.filter(() => rand() < STADIUM.crowd).map(s => ({ ...s, team: teamAt(s.x, rand) }));
+                const mesh = instanced(fanGeo, fanMat, fans, (s, o) => {
+                    o.position.set(s.x, s.y + 0.1, s.z);
+                    o.rotation.y = s.turn + (rand() - 0.5) * 0.5;
+                    o.scale.setScalar(0.88 + rand() * 0.24);
+                });
+                const rgb = (css) => tint.set(css).toArray();
+                instanceAttr(mesh, 'aShirt', 3, fans, s => rgb(pick(SHIRTS[s.team])));
+                instanceAttr(mesh, 'aSkin', 3, fans, () => rgb(pick(SKINS)));
+                instanceAttr(mesh, 'aSeed', 4, fans, s => [rand() * 6.28, 3.4 + rand() * 2.6, s.team, s.arc]);
+                stadium.fans.push(mesh);
+            }
+            buildCameraFlashes(spots.filter(s => !s.aisle).slice(0, 220), rand);
+        }
+
+        // הקהל זז בתוך כרטיס המסך: המעבד רק מעדכן שעון ומידת התלהבות, ולא נוגע באף אוהד
+        function crowdMaterial() {
+            const mat = new THREE.MeshLambertMaterial();
+            mat.onBeforeCompile = (shader) => {
+                shader.uniforms.uTime = stadium.uTime;
+                shader.uniforms.uCheer = stadium.uCheer;
+                shader.vertexShader = `
+                    uniform float uTime;
+                    uniform float uCheer[2];
+                    attribute float aPart;
+                    attribute vec3 aShirt;
+                    attribute vec3 aSkin;
+                    attribute vec4 aSeed;
+                    varying vec3 vTint;
+                    ` + shader.vertexShader.replace('#include <begin_vertex>', `
+                    vec3 transformed = vec3(position);
+                    float cheer = aSeed.z > 0.0 ? uCheer[0] : uCheer[1];
+                    // הגל המקסיקני: מסתובב סביב האצטדיון
+                    float w = fract(uTime * 0.05 - aSeed.w);
+                    float wave = smoothstep(0.0, 0.025, w) * (1.0 - smoothstep(0.035, 0.09, w));
+                    float lift = clamp(cheer + wave, 0.0, 1.0);
+                    float beat = uTime * aSeed.y + aSeed.x;
+                    if (aPart > 0.5 && aPart < 1.5) {
+                        float up = transformed.y - 0.66;
+                        transformed.y = 0.66 + up * mix(-1.0, 1.0, smoothstep(0.15, 0.7, lift));
+                        transformed.x += sin(beat * 2.0) * 0.35 * up * lift;
+                    }
+                    transformed.y += abs(sin(beat)) * mix(0.03, 0.42, cheer) + wave * 0.28;
+                    transformed.x += sin(beat * 0.5) * 0.03;
+                    vTint = aPart < 0.5 ? aShirt : aPart < 2.5 ? aSkin : vec3(0.10, 0.07, 0.05) * (1.0 + aSeed.x * 0.5);
+                    `);
+                shader.fragmentShader = 'varying vec3 vTint;\n' + shader.fragmentShader.replace(
+                    '#include <color_fragment>', 'diffuseColor.rgb *= vTint;');
+            };
+            return mat;
+        }
+
+        // הבזקי מצלמות ביציע, בעיקר אחרי גול
+        function buildCameraFlashes(spots, rand) {
+            const geo = new THREE.InstancedBufferGeometry();
+            const quad = new THREE.PlaneGeometry(1, 1);
+            geo.index = quad.index;
+            geo.setAttribute('position', quad.attributes.position);
+            const data = new Float32Array(spots.length * 4);
+            spots.forEach((s, i) => data.set([s.x, s.y + 1.1, s.z, rand()], i * 4));
+            geo.setAttribute('aSpot', new THREE.InstancedBufferAttribute(data, 4));
+            geo.instanceCount = spots.length;
+            const mat = new THREE.ShaderMaterial({
+                transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+                uniforms: { uTime: stadium.uTime, uFlash: stadium.uFlash },
+                vertexShader: `
+                    uniform float uTime; uniform float uFlash;
+                    attribute vec4 aSpot; varying vec2 vP;
+                    void main() {
+                        float slot = uTime * 5.0 + aSpot.w * 10.0;
+                        float dice = fract(sin(floor(slot) * 12.9898 + aSpot.w * 78.233) * 43758.5453);
+                        float on = step(1.0 - uFlash, dice) * (1.0 - fract(slot));
+                        vP = position.xy * 2.0;
+                        vec4 mv = modelViewMatrix * vec4(aSpot.xyz, 1.0);
+                        mv.xy += position.xy * 1.5 * on;
+                        gl_Position = projectionMatrix * mv;
+                    }`,
+                fragmentShader: `
+                    varying vec2 vP;
+                    void main() {
+                        float a = pow(max(0.0, 1.0 - length(vP)), 2.0);
+                        gl_FragColor = vec4(vec3(0.9, 0.95, 1.0) * a, a);
+                    }`
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.frustumCulled = false;
+            scene.add(mesh);
+        }
+
+        // ---------- מה שמסביב: דגלים, זרקורים, עצים, עיר ושמיים ----------
+        function buildSurroundings(rand) {
+            const ground = (w, d, y, color) => {
+                const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshLambertMaterial({ color }));
+                m.rotation.x = -Math.PI / 2;
+                m.position.set(0, y, BOWL.centerZ);
+                m.receiveShadow = true;
+                scene.add(m);
+            };
+            ground(BOWL.halfW * 2 + 4, BOWL.halfD * 2 + 4, -0.04, 0x14532d);
+            ground(400, 400, -0.12, 0x0f1f2b);
+
+            // דגלים על שפת היציע, מתנפנפים ב-shader
+            const top = BOWL.firstY + STADIUM.rows * BOWL.rowRise;
+            const rim = STADIUM.rows * BOWL.rowDepth + 0.8;
+            const flags = Array.from({ length: STADIUM.flags }, (_, i) => {
+                const a = (i + 0.5) / STADIUM.flags * Math.PI * 2;
+                // נקודה על מלבן עם פינות עגולות, באותה צורה של היציע
+                const w = BOWL.halfW - BOWL.corner, d = BOWL.halfD - BOWL.corner, r = BOWL.corner + rim;
+                const k = Math.min((w + r) / Math.abs(Math.cos(a)), (d + r) / Math.abs(Math.sin(a)));
+                let x = Math.cos(a) * k, z = Math.sin(a) * k;
+                const ox = Math.max(0, Math.abs(x) - w), oz = Math.max(0, Math.abs(z) - d);
+                const shrink = Math.min(1, r / Math.max(0.001, Math.hypot(ox, oz)));
+                if (ox && oz) { x = Math.sign(x) * (w + ox * shrink); z = Math.sign(z) * (d + oz * shrink); }
+                return { x, z: z + BOWL.centerZ };
+            });
+            instanced(new THREE.CylinderGeometry(0.05, 0.07, 4.4, 6), new THREE.MeshLambertMaterial(), flags, (f, o) => {
+                o.position.set(f.x, top + 1.4, f.z);
+                return 0xcbd5e1;
+            });
+            const flagMat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+            flagMat.onBeforeCompile = (shader) => {
+                shader.uniforms.uTime = stadium.uTime;
+                shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+                    vec3 transformed = vec3(position);
+                    float ph = uTime * 5.0 - position.x * 2.6 + instanceMatrix[3].x * 0.7 + instanceMatrix[3].z;
+                    transformed.z += sin(ph) * 0.16 * position.x;
+                    transformed.y += cos(ph * 0.7) * 0.05 * position.x;`);
+            };
+            instanced(new THREE.PlaneGeometry(2.3, 1.3, 9, 2).translate(1.15, 0, 0), flagMat, flags, (f, o) => {
+                o.position.set(f.x, top + 2.9, f.z);
+                o.rotation.y = -0.35;
+                return f.x > 0 ? 0x3b82f6 : 0xef4444;
+            });
+
+            buildFloodlights();
+
+            // עצים: גזע ושני חרוטים במודל אחד
+            const treeGeo = mergeParts([
+                { geo: new THREE.CylinderGeometry(0.18, 0.28, 1.6, 6).translate(0, 0.8, 0), color: 0x6b4423 },
+                { geo: new THREE.ConeGeometry(1.5, 2.8, 7).translate(0, 2.7, 0), color: 0x2f7d4a },
+                { geo: new THREE.ConeGeometry(1.05, 2.3, 7).translate(0, 4.2, 0), color: 0x3c9a5c }
+            ]);
+            instanced(treeGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), Array(STADIUM.trees).fill(0), (_, o) => {
+                const a = rand() * Math.PI * 2, r = 50 + rand() * 11;
+                o.position.set(Math.cos(a) * r, 0, Math.sin(a) * r + BOWL.centerZ);
+                o.rotation.y = rand() * 6;
+                o.scale.set(0.8 + rand() * 0.6, 0.8 + rand() * 0.9, 0.8 + rand() * 0.6);
+                return [0xffffff, 0xd9f99d, 0xbbf7d0][Math.floor(rand() * 3)];
+            });
+
+            // עיר בלילה: קובייה אחת עם חלונות, במידות שונות
+            instanced(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ map: createWindowsTexture(rand) }),
+                Array(STADIUM.buildings).fill(0), (_, o) => {
+                    const a = rand() * Math.PI * 2, r = 66 + rand() * 46;
+                    o.position.set(Math.cos(a) * r, 0, Math.sin(a) * r + BOWL.centerZ);
+                    o.rotation.y = -a + (rand() - 0.5) * 0.4;
+                    o.scale.set(5 + rand() * 6, 9 + rand() * rand() * 38, 5 + rand() * 6);
+                    return [0xffffff, 0xbfdbfe, 0xfde68a, 0xc7d2fe][Math.floor(rand() * 4)];
+                });
+
+            buildSky(rand);
+        }
+
+        function buildFloodlights() {
+            const towers = [[-38, -31], [38, -31], [-38, 38], [38, 38]].map(([x, z]) => ({ x, z, turn: Math.atan2(-x, -z) }));
+            const metal = new THREE.MeshLambertMaterial();
+            instanced(new THREE.CylinderGeometry(0.3, 0.55, 19, 8).translate(0, 9.5, 0), metal, towers, (t, o) => {
+                o.position.set(t.x, 0, t.z);
+                return 0x64748b;
+            });
+            instanced(new THREE.BoxGeometry(6.4, 3.4, 0.35), metal, towers, (t, o) => {
+                o.position.set(t.x, 19.5, t.z);
+                o.rotation.set(0.3, t.turn, 0, 'YXZ');
+                return 0x1e293b;
+            });
+            const lamps = [];
+            towers.forEach(t => {
+                for (let c = 0; c < 7; c++) for (let r = 0; r < 4; r++) lamps.push({ t, u: (c - 3) * 0.86, v: (r - 1.5) * 0.76 });
+            });
+            instanced(new THREE.BoxGeometry(0.6, 0.52, 0.1), new THREE.MeshBasicMaterial({ fog: false }), lamps, ({ t, u, v }, o) => {
+                o.rotation.set(0.3, t.turn, 0, 'YXZ');
+                o.position.set(u, v, 0.25).applyEuler(o.rotation).add(new THREE.Vector3(t.x, 19.5, t.z));
+                return 0xfffbe6;
+            });
+            const glow = new THREE.SpriteMaterial({
+                map: createGlowTexture(), color: 0xdbeafe, transparent: true, opacity: 0.6,
+                depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+            });
+            towers.forEach(t => {
+                const s = new THREE.Sprite(glow);
+                s.position.set(t.x * 0.97, 19.5, t.z * 0.97);
+                s.scale.set(17, 13, 1);
+                scene.add(s);
+            });
+        }
+
+        function createGlowTexture() {
+            const c = document.createElement('canvas');
+            c.width = c.height = 128;
+            const ctx = c.getContext('2d');
+            const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+            g.addColorStop(0, 'rgba(255,255,255,0.9)');
+            g.addColorStop(0.25, 'rgba(255,255,255,0.32)');
+            g.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 128, 128);
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createWindowsTexture(rand) {
+            const c = document.createElement('canvas');
+            c.width = 128;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#111c33';
+            ctx.fillRect(0, 0, 128, 256);
+            for (let y = 6; y < 250; y += 14) {
+                for (let x = 7; x < 120; x += 15) {
+                    ctx.fillStyle = rand() < 0.42 ? ['#fde68a', '#fcd34d', '#e0f2fe'][Math.floor(rand() * 3)] : '#1c2a47';
+                    ctx.fillRect(x, y, 8, 8);
+                }
+            }
+            return new THREE.CanvasTexture(c);
+        }
+
+        function buildSky(rand) {
+            const c = document.createElement('canvas');
+            c.width = 4;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+            const g = ctx.createLinearGradient(0, 0, 0, 256);
+            g.addColorStop(0, '#040817');
+            g.addColorStop(0.3, '#0b1a3d');
+            g.addColorStop(0.44, '#27408b');
+            g.addColorStop(0.5, '#7c5a9e');
+            g.addColorStop(0.53, '#0f1f2b');
+            g.addColorStop(1, '#0f1f2b');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 4, 256);
+            const sky = new THREE.Mesh(
+                new THREE.SphereGeometry(175, 24, 24),
+                new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.BackSide, fog: false, depthWrite: false })
+            );
+            sky.renderOrder = -1;
+            scene.add(sky);
+
+            const stars = [];
+            for (let i = 0; i < 700; i++) {
+                const a = rand() * Math.PI * 2, h = 0.08 + rand() * 0.9, r = Math.sqrt(1 - h * h);
+                stars.push(Math.cos(a) * r * 165, h * 165, Math.sin(a) * r * 165);
+            }
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(stars, 3));
+            scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xe0e7ff, size: 1.7, sizeAttenuation: false, fog: false })));
+        }
+
+        // ---------- דשא אמיתי: אלפי גבעולים ליד המצלמה ----------
+        // הגבעולים "נודדים" עם המצלמה, ולכן מספיק לצייר ריבוע קטן ולא מגרש שלם.
+        // הצבע נדגם מציור המגרש, וכך גם הקווים הלבנים צבועים על הדשא.
+        function buildGrass(pitchTex, halfW, halfD, rand) {
+            const MAX = GFX_LEVELS[2].grass, TILE = 24;
+            const geo = new THREE.InstancedBufferGeometry();
+            const pos = [], nor = [];
+            [[0, 0, 0], [0.09, 0.05, 2.1], [-0.08, 0.06, 4.2]].forEach(([x, z, a]) => {
+                const cx = Math.cos(a) * 0.024, cz = Math.sin(a) * 0.024;
+                pos.push(x - cx, 0, z - cz, x + cx, 0, z + cz, x + cz * 1.6, 1, z + cx * 1.6);
+                for (let i = 0; i < 3; i++) nor.push(0, 1, 0);
+            });
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+            geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+            const data = new Float32Array(MAX * 4);
+            for (let i = 0; i < MAX; i++) data.set([rand() * TILE, rand() * TILE, rand() * 6.28, 0.06 + rand() * 0.07], i * 4);
+            geo.setAttribute('aBlade', new THREE.InstancedBufferAttribute(data, 4));
+            geo.instanceCount = MAX;
+
+            const uniforms = {
+                uTime: stadium.uTime,
+                uPitch: { value: pitchTex },
+                uHalf: { value: new THREE.Vector2(halfW, halfD) },
+                uCenter: { value: new THREE.Vector2() },
+                uPush: { value: [new THREE.Vector2(99, 99), new THREE.Vector2(99, 99), new THREE.Vector2(99, 99)] }
+            };
+            const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+            mat.onBeforeCompile = (shader) => {
+                Object.assign(shader.uniforms, uniforms);
+                shader.vertexShader = `
+                    uniform float uTime; uniform sampler2D uPitch; uniform vec2 uHalf;
+                    uniform vec2 uCenter; uniform vec2 uPush[3];
+                    attribute vec4 aBlade; varying vec3 vTint;
+                    ` + shader.vertexShader.replace('#include <begin_vertex>', `
+                    const float T = ${TILE.toFixed(1)};
+                    vec2 spot = mod(aBlade.xy - uCenter + T * 0.5, T) - T * 0.5 + uCenter;
+                    float tall = aBlade.w * (1.0 - smoothstep(T * 0.34, T * 0.5, length(spot - uCenter)));
+                    if (abs(spot.x) > uHalf.x || abs(spot.y) > uHalf.y) tall = 0.0;
+                    float cs = cos(aBlade.z), sn = sin(aBlade.z);
+                    vec2 local = mat2(cs, sn, -sn, cs) * position.xz;
+                    vec2 bend = vec2(sin(uTime * 1.7 + spot.x * 0.6 + spot.y * 0.4), cos(uTime * 1.3 + spot.y * 0.7)) * 0.022;
+                    for (int i = 0; i < 3; i++) {           // הדשא נשכב מתחת לשחקנים ולכדור
+                        vec2 away = spot - uPush[i];
+                        float near = 1.0 - smoothstep(0.1, 0.55, length(away));
+                        bend += normalize(away + 0.001) * near * 0.1;
+                        tall *= 1.0 - near * 0.55;
+                    }
+                    vec3 paint = texture2D(uPitch, vec2(spot.x, -spot.y) / (uHalf * 2.0) + 0.5).rgb;
+                    float line = smoothstep(0.35, 0.7, paint.b);     // על קו לבן הדשא נמוך, כדי שהקו יישאר ישר
+                    tall *= 1.0 - line * 0.65;
+                    vec2 at = spot + (local + bend * position.y) * (1.0 - line * 0.6);
+                    vec3 transformed = vec3(at.x, tall > 0.012 ? position.y * tall : -1.0, at.y);
+                    vTint = paint * mix(0.72, 1.28, position.y);
+                    `);
+                shader.fragmentShader = 'varying vec3 vTint;\n' + shader.fragmentShader
+                    .replace(/gl_FrontFacing/g, 'true')
+                    .replace('#include <color_fragment>', 'diffuseColor.rgb *= vTint;');
+            };
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.frustumCulled = false;
+            mesh.receiveShadow = true;
+            mesh.visible = false;
+            scene.add(mesh);
+            stadium.grass = { mesh, uniforms };
+        }
+
+        // ---------- שובל לכדור מהיר ----------
+        function buildBallTrail() {
+            const N = 18;
+            const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.3, depthWrite: false });
+            const mesh = instanced(new THREE.SphereGeometry(PITCH.BALL_R, 10, 8), mat, Array(N).fill(0), (_, o) => {
+                o.scale.setScalar(0);
+                return 0xffffff;
+            });
+            mesh.frustumCulled = false;
+            stadium.trail = { mesh, points: Array.from({ length: N }, () => ({ p: new THREE.Vector3(), power: 0 })), last: new THREE.Vector3(), timer: 0, power: 0 };
+        }
+
+        function updateBallTrail(dt) {
+            const t = stadium.trail;
+            const step = ballMesh.position.distanceTo(t.last);
+            const speed = dt > 0 && step < 3 ? step / dt : 0;       // קפיצה גדולה = איפוס למרכז, לא בעיטה
+            t.last.copy(ballMesh.position);
+            t.power += (Math.max(0, Math.min(1, (speed - 13) / 13)) - t.power) * Math.min(1, dt * 14);
+            t.timer += dt;
+            if (t.timer >= 0.014) {
+                t.timer = 0;
+                const old = t.points.pop();
+                old.p.copy(ballMesh.position);
+                old.power = step < 3 ? t.power : 0;
+                t.points.unshift(old);
+            }
+            dummy.rotation.set(0, 0, 0);
+            t.points.forEach((pt, i) => {
+                dummy.position.copy(pt.p);
+                dummy.scale.setScalar(pt.power < 0.05 ? 0 : pt.power * (1 - i / t.points.length));
+                dummy.updateMatrix();
+                t.mesh.setMatrixAt(i, dummy.matrix);
+                t.mesh.setColorAt(i, tint.setHSL(0.13 - 0.1 * i / t.points.length, 1, 0.75 - 0.2 * pt.power));
+            });
+            t.mesh.instanceMatrix.needsUpdate = true;
+            t.mesh.instanceColor.needsUpdate = true;
+        }
+
+        // ---------- קונפטי וזיקוקים: InstancedMesh אחד לכל החלקיקים ----------
+        const MAX_PARTICLES = 1400;
+        const PARTY_COLORS = {
+            1: [0x3b82f6, 0x60a5fa, 0xffffff, 0xfacc15],
+            2: [0xef4444, 0xf87171, 0xffffff, 0xfacc15]
+        };
+        function buildConfetti() {
+            const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.24, 0.17), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), MAX_PARTICLES);
+            for (let i = 0; i < MAX_PARTICLES; i++) mesh.setColorAt(i, tint.set(0xffffff));
+            mesh.count = 0;
+            mesh.frustumCulled = false;
+            scene.add(mesh);
+            stadium.confetti = mesh;
+        }
+
+        function addParticle(x, y, z, vx, vy, vz, color, life, gravity, drag) {
+            if (particles3D.length >= MAX_PARTICLES) return;
+            particles3D.push({
+                x, y, z, vx, vy, vz, color, life, full: life, gravity, drag,
+                rx: Math.random() * 6, ry: Math.random() * 6, spin: (Math.random() - 0.5) * 16
+            });
+        }
+
+        // גשם קונפטי בצבעי הקבוצה שהבקיעה, סביב נקודה במגרש
+        function confettiRain(scorer, cx, cz, spreadX, spreadZ, low) {
+            const colors = PARTY_COLORS[scorer] || PARTY_COLORS[1];
+            const n = Math.round(STADIUM.confetti * [0.4, 0.7, 1][gfx.level]);
+            for (let i = 0; i < n; i++) {
+                addParticle(cx + (Math.random() - 0.5) * spreadX, low + Math.random() * low, cz + (Math.random() - 0.5) * spreadZ,
+                    (Math.random() - 0.5) * 3, -Math.random() * 2, (Math.random() - 0.5) * 3,
+                    colors[i % colors.length], 3.5 + Math.random() * 2.5, -5, 1.6);
+            }
+        }
+
+        function firework(scorer) {
+            const colors = PARTY_COLORS[scorer] || PARTY_COLORS[1];
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            // מול המצלמה, בגובה שרואים מעל השחקן שחוגג
+            const x = camera.position.x + (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 6);
+            const y = 5 + Math.random() * 1.5, z = camera.position.z - 19 - Math.random() * 4;
+            for (let i = 0; i < 70; i++) {
+                const a = Math.random() * Math.PI * 2, u = Math.random() * 2 - 1, r = Math.sqrt(1 - u * u), s = 4.5 + Math.random() * 1.5;
+                addParticle(x, y, z, Math.cos(a) * r * s, u * s, Math.sin(a) * r * s, color, 1.5, -4, 1.1);
+            }
+        }
+
+        // ---------- בנייה ועדכון ----------
+        function buildStadium(pitchTex, halfW, halfD, sun) {
+            const rand = seededRandom(STADIUM.seed);
+            stadium.sun = sun;
+            buildStands(rand);
+            buildSurroundings(rand);
+            buildGrass(pitchTex, halfW, halfD, rand);
+            buildConfetti();
+            loadGfxChoice();
+        }
+
+        function updateStadium(dt, nowSec, look) {
+            stadium.uTime.value = nowSec;
+
+            // רגע הגול מזוהה מהמצב עצמו, ולכן עובד גם אצל המארח וגם אצל האורח
+            if (state.phase === 'goal' && stadium.lastPhase !== 'goal') {
+                confettiRain(state.lastScorer, (state.lastScorer === 1 ? -1 : 1) * PITCH.HALF_W * 0.7, 0, 20, 26, 7);
+            }
+            stadium.lastPhase = state.phase;
+            if (celeb && !stadium.lastCeleb) confettiRain(state.lastScorer, celeb.p.x, celeb.p.z - 3, 15, 11, 5);
+            stadium.lastCeleb = !!celeb;
+
+            const party = state.phase === 'goal' || state.phase === 'celebrate';
+            const cheer = stadium.uCheer.value;
+            [1, 2].forEach((team, i) => {
+                const want = !party ? 0.08 : state.lastScorer === team ? 1 : 0;
+                cheer[i] += (want - cheer[i]) * Math.min(1, dt * 4);
+            });
+            stadium.uFlash.value = party ? 0.09 : 0.006;
+
+            if (state.phase === 'celebrate' || (celeb && isGoalLimitReached())) {
+                stadium.fireworkTimer -= dt;
+                if (stadium.fireworkTimer <= 0) {
+                    stadium.fireworkTimer = 0.6;
+                    firework(state.lastScorer);
+                }
+            }
+
+            // גבעולי הדשא מצוירים רק כשהמצלמה נמוכה. מלמעלה לא רואים אותם, וחבל על הכוח
+            const g = stadium.grass;
+            g.mesh.visible = GFX_LEVELS[gfx.level].grass > 0 && camera.position.y < 10;
+            if (g.mesh.visible) {
+                g.uniforms.uCenter.value.set(
+                    look.x + (camera.position.x - look.x) * 0.3, look.z + (camera.position.z - look.z) * 0.3);
+                const push = g.uniforms.uPush.value;
+                push[0].set(ballMesh.position.x, ballMesh.position.y < 0.6 ? ballMesh.position.z : 99);
+                [player1, player2].forEach((p, i) => {
+                    if (p) push[i + 1].set(p.visual.root.position.x, p.visual.root.position.y < 0.5 ? p.visual.root.position.z : 99);
+                });
+            }
+            updateBallTrail(dt);
+        }
+
+        // ---------- רמות גרפיקה ----------
+        function applyGfx(level) {
+            gfx.level = level;
+            const L = GFX_LEVELS[level];
+            stadium.fans.forEach(m => { m.count = Math.floor(m.instanceMatrix.count * L.fans); });
+            stadium.seats.forEach(m => { m.visible = L.seats > 0; });
+            stadium.grass.mesh.geometry.instanceCount = L.grass;
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, L.ratio));
+            const shadow = stadium.sun.shadow;
+            if (shadow.mapSize.width !== L.shadow) {
+                shadow.mapSize.set(L.shadow, L.shadow);
+                if (shadow.map) { shadow.map.dispose(); shadow.map = null; }
+            }
+            gfx.frames = 0;
+            gfx.time = 0;
+            gfx.warmup = 40;
+        }
+
+        function loadGfxChoice() {
+            try {
+                const saved = localStorage.getItem(GFX_KEY);
+                if (['0', '1', '2'].includes(saved)) gfx.choice = saved;
+            } catch (e) { /* אין שמירה */ }
+            setGfxChoice(gfx.choice);
+        }
+
+        function setGfxChoice(choice) {
+            gfx.choice = choice;
+            gfx.before = 0;
+            gfx.done = false;
+            applyGfx(choice === 'auto' ? 2 : Number(choice));
+            document.getElementById('btn-gfx').textContent = '✨ ' + (choice === 'auto' ? 'אוטו' : GFX_LEVELS[choice].name);
+        }
+
+        function cycleGfx() {
+            const order = ['auto', '2', '1', '0'];
+            setGfxChoice(order[(order.indexOf(gfx.choice) + 1) % order.length]);
+            try { localStorage.setItem(GFX_KEY, gfx.choice); } catch (e) { /* אין שמירה */ }
+        }
+
+        // מודד כל שתי שניות בערך. מתחת ל-42 פריימים בשנייה יורדים רמה.
+        // אם הירידה לא עזרה, הבעיה היא לא הגרפיקה (למשל מסך שמוגבל ל-30): מחזירים את הרמה ומפסיקים למדוד
+        function watchFrameRate(ms) {
+            if (gfx.choice !== 'auto' || gfx.done || document.hidden || ms > 400) return;
+            if (gfx.warmup > 0) { gfx.warmup--; return; }
+            gfx.frames++;
+            gfx.time += ms;
+            if (gfx.time < 2000) return;
+            const fps = gfx.frames * 1000 / gfx.time;
+            gfx.frames = 0;
+            gfx.time = 0;
+            const before = gfx.before;
+            gfx.before = 0;
+            if (before >= 24 && fps < before * 1.12) {
+                gfx.done = true;
+                applyGfx(gfx.level + 1);
+            } else if (fps < 42 && gfx.level > 0) {
+                gfx.before = fps;
+                applyGfx(gfx.level - 1);
+            }
+        }
+
         function initThreeScene() {
             const container = document.getElementById('canvas-wrapper');
 
             scene = new THREE.Scene();
             scene.background = new THREE.Color(0x060c1d);
-            scene.fog = new THREE.FogExp2(0x060c1d, 0.0085);
+            scene.fog = new THREE.FogExp2(0x101d3d, 0.0075);
 
             camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 220);
             camera.position.set(0, 21.5, 26.5);
@@ -1429,30 +2168,15 @@
             southBoard.position.set(0, boardH / 2, PITCH.HALF_D + 2.1);
             scene.add(southBoard);
 
-            // יציעי אצטדיון וקהל צבעוני
-            const standMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
-            const northStand = new THREE.Mesh(new THREE.BoxGeometry(62, 7, 10), standMat);
-            northStand.position.set(0, 3.2, -PITCH.HALF_D - 7.8);
-            northStand.rotation.x = 0.32;
-            scene.add(northStand);
+            // שלטים גם מאחורי השערים
+            [-1, 1].forEach(side => {
+                const board = new THREE.Mesh(new THREE.BoxGeometry(0.25, boardH, (PITCH.HALF_D + 2.1) * 2), ledMat);
+                board.position.set(side * (PITCH.HALF_W + 3.4), boardH / 2, 0);
+                scene.add(board);
+            });
 
-            const fanColors = [0x3b82f6, 0xef4444, 0xfacc15, 0x22c55e, 0xf8fafc, 0xa855f7];
-            const fanGeo = new THREE.BoxGeometry(0.45, 0.75, 0.45);
-            for (let row = 0; row < 4; row++) {
-                for (let col = -26; col <= 26; col += 1.35) {
-                    const mat = new THREE.MeshBasicMaterial({ color: fanColors[Math.floor(Math.random() * fanColors.length)] });
-                    const fan = new THREE.Mesh(fanGeo, mat);
-                    const baseY = 1.6 + row * 1.15;
-                    fan.position.set(col + (Math.random() - 0.5) * 0.4, baseY, -PITCH.HALF_D - 4.4 - row * 1.7);
-                    scene.add(fan);
-                    spectators.push({
-                        mesh: fan,
-                        baseY,
-                        speed: 3.5 + Math.random() * 2.5,
-                        phase: Math.random() * Math.PI * 2
-                    });
-                }
-            }
+            // יציע, קהל, דשא, עיר ושמיים
+            buildStadium(pitchTex, PITCH.HALF_W + 2.2, PITCH.HALF_D + 1.8, sunLight);
 
             // 4 דגלי קרן מתנפנפים
             const flagPoleGeo = new THREE.CylinderGeometry(0.03, 0.03, 1.3, 8);
@@ -1515,6 +2239,8 @@
             volleyHaloMesh = new THREE.Mesh(vHaloGeo, vHaloMat);
             volleyHaloMesh.visible = false;
             scene.add(volleyHaloMesh);
+
+            buildBallTrail();
         }
 
         // ==========================================
@@ -1613,6 +2339,16 @@
             );
             hair.rotation.z = 0.2;
             headGroup.add(hair);
+
+            // פנים: עיניים ופה במודל אחד
+            const ballAt = (r, x, y, z) => new THREE.SphereGeometry(r, 8, 8).translate(x, y, z);
+            headGroup.add(new THREE.Mesh(mergeParts([
+                { geo: ballAt(0.042, 0.178, 0.005, -0.078), color: 0xffffff },
+                { geo: ballAt(0.042, 0.178, 0.005, 0.078), color: 0xffffff },
+                { geo: ballAt(0.023, 0.207, 0.005, -0.078), color: 0x111827 },
+                { geo: ballAt(0.023, 0.207, 0.005, 0.078), color: 0x111827 },
+                { geo: new THREE.BoxGeometry(0.03, 0.022, 0.1).translate(0.188, -0.09, 0), color: 0x9f3a38 }
+            ]), new THREE.MeshLambertMaterial({ vertexColors: true })));
 
             // פונקציית עזר ליצירת רגל מפרקית (ירך + ברך + נעל)
             function buildLeg(zOffset) {
@@ -3975,43 +4711,56 @@
         // ==========================================
         // חלקיקים תלת-ממדיים וקונפטי בשערים
         // ==========================================
-        let particleGeo = null;
-        const particleMats = {};
         function spawn3DParticles(x, y, z, colorHex, count, speedScale = 5) {
             if (count >= 8) netEmit(3, x * 10, y * 10, z * 10, colorHex, count, speedScale * 10);
-            const geo = particleGeo || (particleGeo = new THREE.SphereGeometry(0.12, 6, 6));
-            const mat = particleMats[colorHex] || (particleMats[colorHex] = new THREE.MeshBasicMaterial({ color: colorHex }));
             for (let i = 0; i < count; i++) {
-                const mesh = new THREE.Mesh(geo, mat);
-                mesh.position.set(x, y, z);
-                scene.add(mesh);
                 const theta = Math.random() * Math.PI * 2;
                 const phi = Math.random() * Math.PI;
                 const spd = (0.3 + Math.random() * 0.7) * speedScale;
-                particles3D.push({
-                    mesh,
-                    vx: Math.sin(phi) * Math.cos(theta) * spd,
-                    vy: Math.abs(Math.cos(phi)) * spd + 1.5,
-                    vz: Math.sin(phi) * Math.sin(theta) * spd,
-                    life: 1.0
-                });
+                addParticle(x, y, z,
+                    Math.sin(phi) * Math.cos(theta) * spd,
+                    Math.abs(Math.cos(phi)) * spd + 1.5,
+                    Math.sin(phi) * Math.sin(theta) * spd,
+                    colorHex, 0.7, PITCH.GRAVITY * 0.38, 0);
             }
         }
 
         function update3DParticles(dt) {
             for (let i = particles3D.length - 1; i >= 0; i--) {
                 const p = particles3D[i];
-                p.vy += PITCH.GRAVITY * 0.38 * dt;
-                p.mesh.position.x += p.vx * dt;
-                p.mesh.position.y += p.vy * dt;
-                p.mesh.position.z += p.vz * dt;
-                p.life -= dt * 1.45;
-                p.mesh.scale.setScalar(Math.max(0.01, p.life));
+                const slow = Math.exp(-p.drag * dt);
+                p.vx *= slow;
+                p.vz *= slow;
+                p.vy = p.vy * slow + p.gravity * dt;
+                p.x += p.vx * dt;
+                p.y = Math.max(0.05, p.y + p.vy * dt);      // קונפטי נשאר על הדשא
+                p.z += p.vz * dt;
+                p.life -= dt;
+                if (p.y > 0.06) {
+                    p.rx += p.spin * dt;
+                    p.ry += p.spin * 0.6 * dt;
+                } else {
+                    p.rx = Math.PI / 2;
+                    p.vx = p.vz = 0;
+                }
                 if (p.life <= 0) {
-                    scene.remove(p.mesh);
-                    particles3D.splice(i, 1);
+                    particles3D[i] = particles3D[particles3D.length - 1];
+                    particles3D.pop();
                 }
             }
+            const mesh = stadium.confetti;
+            mesh.count = particles3D.length;
+            if (!mesh.count) return;
+            particles3D.forEach((p, i) => {
+                dummy.position.set(p.x, p.y, p.z);
+                dummy.rotation.set(p.rx, p.ry, 0);
+                dummy.scale.setScalar(Math.min(1, p.life / p.full * 2.5));
+                dummy.updateMatrix();
+                mesh.setMatrixAt(i, dummy.matrix);
+                mesh.setColorAt(i, tint.set(p.color));
+            });
+            mesh.instanceMatrix.needsUpdate = true;
+            mesh.instanceColor.needsUpdate = true;
         }
 
         // ==========================================
@@ -4251,13 +5000,6 @@
                 cf.mesh.rotation.y = Math.sin(nowSec * 6.5 + cf.phase) * 0.35;
             }
 
-            const goalBoost = state.phase === 'goal' ? 0.38 : 0.06;
-            const freqBoost = state.phase === 'goal' ? 3.4 : 1.0;
-            for (let i = 0; i < spectators.length; i++) {
-                const sp = spectators[i];
-                sp.mesh.position.y = sp.baseY + Math.abs(Math.sin(nowSec * sp.speed * freqBoost + sp.phase)) * goalBoost;
-            }
-
             const bx = ball ? ball.x : 0;
             const bz = ball ? ball.z : 0;
 
@@ -4295,11 +5037,13 @@
 
             camera.position.lerp(targetPos, Math.min(1, dt * 5.2));
             camera.lookAt(lookTarget);
+            updateStadium(dt, nowSec, lookTarget);
         }
 
         function animate(now) {
             requestAnimationFrame(animate);
             if (!state.lastTime) state.lastTime = now;
+            watchFrameRate(now - state.lastTime);
             const rawDt = Math.min((now - state.lastTime) / 1000, 0.05);
             state.lastTime = now;
 
@@ -4519,6 +5263,10 @@
             });
 
             document.getElementById('btn-camera').addEventListener('click', cycleCameraMode);
+            document.getElementById('btn-gfx').addEventListener('click', (e) => {
+                cycleGfx();
+                e.currentTarget.blur();     // אחרת רווח (בעיטה) היה לוחץ שוב על הכפתור
+            });
 
             window.addEventListener('resize', () => {
                 camera.aspect = window.innerWidth / window.innerHeight;
